@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MstSupplier extends Model
 {
@@ -47,5 +48,15 @@ class MstSupplier extends Model
     public function jenisSupplier(): BelongsTo
     {
         return $this->belongsTo(MstJenisSupplier::class, 'jenis_supplier_id', 'jenis_supplier_id');
+    }
+
+    /**
+     * Relasi ke riwayat audit log perubahan supplier
+     */
+    public function auditLogs(): HasMany
+    {
+        return $this->hasMany(MstSupplierAuditLog::class, 'supplier_id', 'supplier_id')
+            ->orderByDesc('created_at')
+            ->orderByDesc('audit_id');
     }
 }

@@ -3,228 +3,245 @@
 @section('title', 'Master Data Supplier - ERP PT Mirasa')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/supplier/supplier-index.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/master/supplier/supplier-index.css') }}?v={{ file_exists(public_path('css/master/supplier/supplier-index.css')) ? filemtime(public_path('css/master/supplier/supplier-index.css')) : time() }}">
 @endpush
 
 @section('content')
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
-    <div>
-        <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a;">Master Data Supplier</h1>
-        <p style="color: #64748b; font-size: 0.875rem; margin-top: 0.25rem;">Kelola data pemasok singkong, minyak, bumbu, kemasan, sparepart, dan ekspedisi.</p>
-    </div>
-    <div style="display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem;">
-        @include('master_data.supplier.partials.import-export')
-        @if (Auth::user()?->canCreateMasterSupplier())
-            <button type="button" onclick="openModal('modalTambahSupplier')" class="btn btn-primary">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                Tambah Supplier Baru
-            </button>
-        @endif
-    </div>
-</div>
+@php
+    $currentStatus = $filters['status'] ?? 'aktif';
+    $hasActiveFilter = !empty($search)
+        || !empty($filters['jenis'])
+        || !empty($filters['kota'])
+        || (isset($filters['top']) && $filters['top'] !== '' && $filters['top'] !== null)
+        || ($currentStatus !== 'aktif');
+@endphp
 
-<div class="card">
-    <div class="card-header">
-        <form action="{{ route('master.supplier.index') }}" method="GET" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Cari kode, nama, atau kontak..." class="form-control" style="width: 260px;">
-            <select name="jenis" class="form-control" style="width: auto;" onchange="this.form.submit()">
-                <option value="">Semua Jenis</option>
-                @foreach ($jenisSupplierList as $o)
-                    <option value="{{ $o->jenis_supplier_id }}" @selected((string) request('jenis') === (string) $o->jenis_supplier_id)>{{ $o->jenis_supplier_nm }}</option>
-                @endforeach
-            </select>
-            <select name="kota" class="form-control" style="width: auto;" onchange="this.form.submit()">
-                <option value="">Semua Kota</option>
-                @foreach ($kotaList as $o)
-                    <option value="{{ $o }}" @selected((string) request('kota') === (string) $o)>{{ $o }}</option>
-                @endforeach
-            </select>
-            <select name="top" class="form-control" style="width: auto;" onchange="this.form.submit()">
-                <option value="">Semua TOP</option>
-                @foreach ($topList as $o)
-                    <option value="{{ $o }}" @selected((string) request('top') === (string) $o)>{{ $o }} Hari</option>
-                @endforeach
-            </select>
-            <button type="submit" class="btn btn-secondary">Cari</button>
-            @if (request()->anyFilled(['search', 'jenis', 'kota', 'top']))
-                <x-btn-reset :href="route('master.supplier.index')" title="Reset Filter" />
-            @endif
-        </form>
-        <span style="color: #64748b; font-size: 0.875rem;">Total Data: <strong>{{ $suppliers->total() }}</strong></span>
-    </div>
-
-    <div style="overflow-x: auto;">
-        <table>
-            <thead>
-                <tr>
-                    <th style="width: 50px;">No</th>
-                    <th>Kode Supplier</th>
-                    <th>Nama Supplier</th>
-                    <th>Jenis Supplier</th>
-                    <th>Kontak / Telp</th>
-                    <th>Email Resmi</th>
-                    <th>Tempo (TOP)</th>
-                    <th>Alamat</th>
-                    <th>Kota</th>
-                    <th style="width: 130px; text-align: center;">Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($suppliers as $index => $item)
-                    <tr>
-                        <td>{{ $suppliers->firstItem() + $index }}</td>
-                        <td><strong style="color: #0284c7; font-size: 1rem;">{{ $item->supplier_cd }}</strong></td>
-                        <td style="font-weight: 600;">{{ $item->supplier_nm }}</td>
-                        <td>
-                            @if ($item->jenisSupplier)
-                                <span class="badge badge-info">{{ $item->jenisSupplier->jenis_supplier_nm }}</span>
-                            @else
-                                <span class="badge" style="background:#f1f5f9; color:#64748b;">Umum / Belum Diatur</span>
-                            @endif
-                        </td>
-                        <td>{{ $item->kontak_no ?? '-' }}</td>
-                        <td>
-                            @if ($item->email)
-                                <a href="mailto:{{ $item->email }}" style="color: #0284c7; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
-                                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                                    <span>{{ $item->email }}</span>
-                                </a>
-                            @else
-                                <span style="color: #94a3b8; font-size: 0.8125rem;">-</span>
-                            @endif
-                        </td>
-                        <td>
-                            <span class="badge" style="background: #f0fdf4; color: #166534; font-weight: 700; border: 1px solid #bbf7d0; font-size: 0.78rem;">
-                                ⏱️ {{ $item->top_hari ?? 14 }} Hari
-                            </span>
-                        </td>
-                        <td>{{ $item->alamat_txt ?? '-' }}</td>
-                        <td>{{ $item->kota_nm ?? '-' }}</td>
-                        <td style="text-align: center; vertical-align: middle;">
-                            @if (Auth::user()?->canEditMasterSupplier() || Auth::user()?->canDeleteMasterSupplier())
-                                <button type="button" 
-                                    class="btn-action-trigger" 
-                                    onclick="toggleSmartActionDropdown(this, event, 'action-menu-{{ $item->supplier_id }}')">
-                                    <span>Aksi</span>
-                                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                                </button>
-
-                                <div id="action-menu-{{ $item->supplier_id }}" class="action-dropdown-menu">
-                                    @if (Auth::user()?->canEditMasterSupplier())
-                                        <button type="button" 
-                                            class="action-dropdown-item" 
-                                            data-cp_nm="{{ $item->cp_nm }}"
-                                            data-npwp_no="{{ $item->npwp_no }}"
-                                            data-bank_nm="{{ $item->bank_nm }}"
-                                            data-rekening_no="{{ $item->rekening_no }}"
-                                            data-kota_nm="{{ $item->kota_nm }}"
-                                            onclick="closeAllActionDropdowns(); editSupplier({{ $item->supplier_id }}, '{{ addslashes($item->supplier_cd) }}', '{{ addslashes($item->supplier_nm) }}', '{{ $item->jenis_supplier_id ?? '' }}', '{{ addslashes($item->kontak_no ?? '') }}', '{{ addslashes($item->email ?? '') }}', '{{ addslashes($item->alamat_txt ?? '') }}', {{ $item->top_hari ?? 14 }}); fillSupplierExtra(this)">
-                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                            <span>Edit Data Supplier</span>
-                                        </button>
-                                    @endif
-
-                                    @if (Auth::user()?->canEditMasterSupplier() && Auth::user()?->canDeleteMasterSupplier())
-                                        <div class="action-dropdown-divider"></div>
-                                    @endif
-
-                                    @if (Auth::user()?->canDeleteMasterSupplier())
-                                        <button type="button" 
-                                            class="action-dropdown-item danger-item" 
-                                            onclick="closeAllActionDropdowns(); openDeleteSupplierModal({{ $item->supplier_id }}, '{{ addslashes($item->supplier_cd) }}', '{{ addslashes($item->supplier_nm) }}')">
-                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                            <span>Hapus / Nonaktifkan</span>
-                                        </button>
-                                    @endif
-                                </div>
-                            @else
-                                <span style="font-size: 0.75rem; color: #94a3b8;">-</span>
-                            @endif
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="10" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
-                            Belum ada data supplier. Klik tombol <strong>"Tambah Supplier Baru"</strong> di atas.
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-
-    @if ($suppliers->hasPages())
-        <div style="padding: 1rem 1.5rem; border-top: 1px solid #f1f5f9;">
-            {{ $suppliers->withQueryString()->links() }}
+<div class="sup-page-wrapper">
+    {{-- 1. TOP HEADER SECTION --}}
+    <div class="sup-top-header">
+        <div>
+            <div class="sup-header-kicker">MASTER DATA &bull; PENGADAAN</div>
+            <h1 class="sup-header-title">Master Data Supplier</h1>
+            <p class="sup-header-subtitle">
+                Kelola direktori mitra pemasok bahan baku, bahan penolong, kemasan, dan termin pembayaran.
+            </p>
         </div>
-    @endif
+
+        <div class="sup-header-actions">
+            <a href="{{ url('master-supplier/export') }}" class="btn-pill-outline">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                </svg>
+                <span>Export Excel</span>
+            </a>
+
+            @if (Auth::user()?->canCreateMasterSupplier())
+                <button type="button" class="btn-pill-outline" onclick="openImportSupplierModal()">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                    </svg>
+                    <span>Import Excel</span>
+                </button>
+
+                <button type="button" class="btn-pill-dark" onclick="openCreateSupplierModal()">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>Tambah Supplier</span>
+                </button>
+            @endif
+        </div>
+    </div>
+
+    {{-- 2. METRICS CARDS (4 KOLOM) --}}
+    <div class="sup-metrics-grid">
+        <div class="sup-metric-card">
+            <div class="sup-metric-top">
+                <div class="sup-metric-header-left">
+                    <span class="sup-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                    </span>
+                    <span class="sup-metric-label">Total Supplier Aktif</span>
+                </div>
+                <span class="sup-metric-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="sup-metric-value" data-sup-metric="total_aktif">{{ number_format($metrics['total_aktif'] ?? 0) }}</div>
+            <div class="sup-metric-footer">Mitra terdaftar siap transaksi</div>
+        </div>
+
+        <div class="sup-metric-card">
+            <div class="sup-metric-top">
+                <div class="sup-metric-header-left">
+                    <span class="sup-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                        </svg>
+                    </span>
+                    <span class="sup-metric-label">Bahan Baku / Petani</span>
+                </div>
+                <span class="sup-metric-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="sup-metric-value" data-sup-metric="bahan_baku">{{ number_format($metrics['bahan_baku'] ?? 0) }}</div>
+            <div class="sup-metric-footer">Pemasok komoditas utama</div>
+        </div>
+
+        <div class="sup-metric-card">
+            <div class="sup-metric-top">
+                <div class="sup-metric-header-left">
+                    <span class="sup-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                        </svg>
+                    </span>
+                    <span class="sup-metric-label">Pendukung &amp; Jasa</span>
+                </div>
+                <span class="sup-metric-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="sup-metric-value" data-sup-metric="pendukung_jasa">{{ number_format($metrics['pendukung_jasa'] ?? 0) }}</div>
+            <div class="sup-metric-footer">Kemasan, bumbu, &amp; vendor lain</div>
+        </div>
+
+        <div class="sup-metric-card">
+            <div class="sup-metric-top">
+                <div class="sup-metric-header-left">
+                    <span class="sup-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                    </span>
+                    <span class="sup-metric-label">Rata-rata TOP</span>
+                </div>
+                <span class="sup-metric-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="sup-metric-value" data-sup-metric="avg_top">{{ number_format($metrics['avg_top'] ?? 0, 1) }} hari</div>
+            <div class="sup-metric-footer">Estimasi tempo pembayaran</div>
+        </div>
+    </div>
+
+    {{-- 3. MAIN DATA CARD --}}
+    <div class="sup-main-card">
+        <div class="sup-control-bar">
+            <div class="sup-tabs-row">
+                <div class="sup-status-pills">
+                    <a href="{{ route('master.supplier.index', ['status' => 'aktif']) }}"
+                       data-status-value="aktif"
+                       class="sup-status-tab {{ $currentStatus === 'aktif' ? 'active' : '' }}">
+                        <span>Aktif</span>
+                    </a>
+                    <a href="{{ route('master.supplier.index', ['status' => 'nonaktif']) }}"
+                       data-status-value="nonaktif"
+                       class="sup-status-tab {{ $currentStatus === 'nonaktif' ? 'active' : '' }}">
+                        <span>Nonaktif</span>
+                    </a>
+                    <a href="{{ route('master.supplier.index', ['status' => 'semua']) }}"
+                       data-status-value="semua"
+                       class="sup-status-tab {{ $currentStatus === 'semua' ? 'active' : '' }}">
+                        <span>Semua Status</span>
+                    </a>
+                </div>
+
+                <div class="sup-view-controls">
+                    <span id="supLiveLoadingText" class="sup-live-loading is-hidden" role="status" aria-live="polite">
+                        Memuat data...
+                    </span>
+                    <div class="sup-total-badge">
+                        Total: <strong id="supTotalBadgeCount">{{ number_format($suppliers->total(), 0, ',', '.') }}</strong> supplier
+                    </div>
+                </div>
+            </div>
+
+            <form id="formSupplierFilter" action="{{ route('master.supplier.index') }}" method="GET" class="sup-filter-form">
+                <input type="hidden" id="supFilterPerPage" name="per_page" value="{{ $perPage }}">
+
+                <div class="sup-search-wrapper">
+                    <span class="sup-search-icon" aria-hidden="true">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                    </span>
+                    <input type="text"
+                           id="supSearchInput"
+                           name="search"
+                           value="{{ $search ?? '' }}"
+                           placeholder="Cari Kode, Nama Supplier, PIC, Kontak, atau Kota..."
+                           autocomplete="off"
+                           class="sup-search-input">
+                </div>
+
+                <select id="supFilterJenis" name="jenis" class="sup-select-control" aria-label="Filter Jenis Supplier">
+                    <option value="">Semua Jenis</option>
+                    @foreach ($jenisSupplierList as $jenis)
+                        <option value="{{ $jenis->jenis_supplier_id }}" {{ ($filters['jenis'] ?? '') == $jenis->jenis_supplier_id ? 'selected' : '' }}>
+                            {{ $jenis->jenis_supplier_nm }}
+                        </option>
+                    @endforeach
+                </select>
+
+                <select id="supFilterKota" name="kota" class="sup-select-control" aria-label="Filter Kota">
+                    <option value="">Semua Kota</option>
+                    @foreach ($kotaList as $kota)
+                        <option value="{{ $kota }}" {{ ($filters['kota'] ?? '') === $kota ? 'selected' : '' }}>
+                            {{ $kota }}
+                        </option>
+                    @endforeach
+                </select>
+
+                <select id="supFilterTop" name="top" class="sup-select-control" aria-label="Filter TOP">
+                    <option value="">Semua TOP</option>
+                    @foreach ($topList as $top)
+                        <option value="{{ $top }}" {{ isset($filters['top']) && $filters['top'] !== '' && (string) $filters['top'] === (string) $top ? 'selected' : '' }}>
+                            TOP {{ $top }} hari
+                        </option>
+                    @endforeach
+                </select>
+
+                <select id="supFilterStatus" name="status" class="sup-select-control" aria-label="Filter Status">
+                    <option value="aktif" {{ $currentStatus === 'aktif' ? 'selected' : '' }}>Status: Aktif</option>
+                    <option value="nonaktif" {{ $currentStatus === 'nonaktif' ? 'selected' : '' }}>Status: Nonaktif</option>
+                    <option value="semua" {{ $currentStatus === 'semua' ? 'selected' : '' }}>Semua Status</option>
+                </select>
+
+                <a href="{{ route('master.supplier.index') }}"
+                   id="supResetFilterBtn"
+                   class="btn-sup-reset {{ $hasActiveFilter ? '' : 'is-hidden' }}">
+                    Reset
+                </a>
+            </form>
+        </div>
+
+        <div id="supLiveFilterError" class="sup-live-error is-hidden" role="alert">
+            <span>Gagal memuat daftar supplier. Periksa koneksi jaringan lalu coba lagi.</span>
+            <button type="button" id="supLiveFilterRetry" class="btn-sup-retry">Coba Lagi</button>
+        </div>
+
+        <div id="supTableWrapper">
+            @include('master_data.supplier.partials.table-content')
+        </div>
+    </div>
 </div>
 
-{{-- MODALS --}}
-@include('master_data.supplier.partials.modal-create')
-@include('master_data.supplier.partials.modal-edit')
-@include('master_data.supplier.partials.modal-delete')
 @include('master_data.supplier.partials.modal-import')
+@include('master_data.supplier.partials.modal-delete')
+@include('master_data.supplier.partials.modal-form-supplier')
+@include('master_data.supplier.partials.modal-detail-supplier')
+@endsection
 
 @push('scripts')
 <script>
-    window.masterSupplierConfig = {
+    window.supplierIndexConfig = {
+        indexUrl: "{{ route('master.supplier.index') }}",
         baseUrl: "{{ url('master-supplier') }}",
-        csrfToken: "{{ csrf_token() }}"
+        storeUrl: "{{ route('master.supplier.store') }}",
+        generateCodeUrl: "{{ url('ajax/generate-code') }}",
+        storeJenisUrl: "{{ url('master-supplier/jenis') }}",
+        csrfToken: "{{ csrf_token() }}",
+        nextSupplierCode: @json($nextSupplierCode ?? ''),
+        hasServerErrors: @json($errors->any()),
+        oldModalMode: @json(old('_modal_mode', 'create')),
+        oldEditSupplierId: @json(old('_edit_supplier_id', ''))
     };
-</script>
-<script>
-    // Simpan jenis supplier baru tanpa reload, agar isian form tidak hilang
-    async function saveJenisSupplier(pre) {
-        const el = (name) => document.getElementById(pre + '_jenis_' + name);
-        el('error').textContent = '';
-
-        try {
-            const response = await fetch(window.masterSupplierConfig.baseUrl + '/jenis', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': window.masterSupplierConfig.csrfToken
-                },
-                body: JSON.stringify({
-                    jenis_supplier_cd: el('cd').value.trim().toUpperCase(),
-                    jenis_supplier_nm: el('nm').value.trim()
-                })
-            });
-            const result = await response.json();
-
-            if (!response.ok) {
-                el('error').textContent = result.errors ? Object.values(result.errors).flat().join(' ') : result.message;
-                return;
-            }
-
-            const jenis = result.data;
-            ['create', 'edit'].forEach(function (key) {
-                const option = new Option(jenis.jenis_supplier_nm + ' (' + jenis.jenis_supplier_cd + ')', jenis.jenis_supplier_id);
-                option.dataset.cd = jenis.jenis_supplier_cd;
-                document.getElementById(key + '_jenis_supplier_id').add(option);
-            });
-
-            const select = document.getElementById(pre + '_jenis_supplier_id');
-            select.value = jenis.jenis_supplier_id;
-            select.dispatchEvent(new Event('change'));
-
-            el('cd').value = '';
-            el('nm').value = '';
-            el('box').hidden = true;
-        } catch (error) {
-            el('error').textContent = 'Gagal menyimpan. Periksa koneksi atau route, lalu coba lagi.';
-        }
-    }
-
-    // Mengisi field tambahan pada modal edit
-    function fillSupplierExtra(button) {
-        ['cp_nm', 'npwp_no', 'bank_nm', 'rekening_no', 'kota_nm'].forEach(function (field) {
-            document.getElementById('edit_' + field).value = button.getAttribute('data-' + field) || '';
-        });
-    }
 </script>
 <script src="{{ asset('js/master/supplier/supplier-index.js') }}?v={{ file_exists(public_path('js/master/supplier/supplier-index.js')) ? filemtime(public_path('js/master/supplier/supplier-index.js')) : time() }}"></script>
 @endpush
-@endsection

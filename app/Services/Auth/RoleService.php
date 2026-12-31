@@ -5,6 +5,7 @@ namespace App\Services\Auth;
 use App\Models\Auth\SysRole;
 use App\Models\Auth\SysRolePermission;
 use App\Models\User;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +13,27 @@ use InvalidArgumentException;
 
 class RoleService
 {
+    /**
+     * Ambil daftar peran aktif dengan pagination dan pencarian opsional
+     */
+    public function getRolesPaginated(int $perPage = 15, ?string $search = null): LengthAwarePaginator
+    {
+        $query = SysRole::active()->withCount('users');
+
+        if (!empty($search)) {
+            $query->where(function ($q) use ($search) {
+                $q->where('role_cd', 'ILIKE', "%{$search}%")
+                  ->orWhere('role_nm', 'ILIKE', "%{$search}%")
+                  ->orWhere('desc_txt', 'ILIKE', "%{$search}%");
+            });
+        }
+
+        return $query
+            ->orderBy('is_system', 'desc')
+            ->orderBy('role_nm', 'asc')
+            ->paginate($perPage);
+    }
+
     /**
      * Ambil seluruh peran yang aktif dari basis data
      */

@@ -24,6 +24,7 @@ use App\Http\Controllers\MasterData\LiniProduksiController;
 use App\Http\Controllers\MasterData\MesinController;
 use App\Http\Controllers\MasterData\PajakController;
 use App\Http\Controllers\MasterData\SatuanController;
+use App\Http\Controllers\MasterData\SatuanImportExportController;
 use App\Http\Controllers\MasterData\SupplierController;
 use App\Http\Controllers\MasterData\TarifProduksiController;
 use App\Http\Controllers\MasterData\TarifKemasanController;
@@ -148,6 +149,10 @@ Route::middleware('auth')->group(function () {
     Route::get('master-barang/template', [BarangController::class, 'template'])->name('master.barang.template');
     Route::post('master-barang/import', [BarangController::class, 'import'])->name('master.barang.import');
     Route::resource('master-barang', BarangController::class)->names('master.barang');
+    Route::get('master-satuan/export', [SatuanImportExportController::class, 'export'])->name('master.satuan.export');
+    Route::get('master-satuan/template', [SatuanImportExportController::class, 'template'])->name('master.satuan.template');
+    Route::post('master-satuan/import', [SatuanImportExportController::class, 'import'])->name('master.satuan.import');
+    Route::patch('master-satuan/{id}/toggle-status', [SatuanController::class, 'toggleStatus'])->name('master.satuan.toggle-status');
     Route::resource('master-satuan', SatuanController::class)->names('master.satuan');
     Route::resource('master-jenis', JenisBarangController::class)->names('master.jenis');
     Route::get('master-perusahaan/export-excel', [GudangController::class, 'exportExcel'])->name('master.perusahaan.export_excel');

@@ -580,11 +580,11 @@
             </table>
         </div>
 
-        @if ($userList->hasPages())
-            <div style="padding: 1rem 1.35rem; border-top: 1px solid #f1f5f9;">
-                {{ $userList->withQueryString()->links() }}
-            </div>
-        @endif
+        {{-- Pagination Standar ERP --}}
+        @include('penjualan.partials.pagination-modern', [
+            'paginator' => $userList,
+            'unit' => 'pengguna',
+        ])
     </div>
 </div>
 

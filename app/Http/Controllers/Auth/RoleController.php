@@ -21,18 +21,21 @@ class RoleController extends Controller
      */
     public function index(Request $request): View|JsonResponse
     {
-        $roles = $this->roleService->getAllRoles();
+        $allRoles = $this->roleService->getAllRoles();
 
         if ($request->wantsJson()) {
             return response()->json([
                 'status'  => 'success',
                 'message' => 'Daftar peran berhasil diambil.',
-                'data'    => $roles,
+                'data'    => $allRoles,
             ]);
         }
 
-        $allRoles = $roles;
-        return view('master_data.user.roles', compact('roles', 'allRoles'));
+        $perPage = (int) $request->input('per_page', 15);
+        $search = $request->input('search');
+        $roles = $this->roleService->getRolesPaginated($perPage, $search);
+
+        return view('master_data.user.roles', compact('roles', 'allRoles', 'search'));
     }
 
     /**

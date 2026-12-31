@@ -28,9 +28,9 @@
 
 @section('content')
 @php
-    $systemCount = $roles->where('is_system', true)->count();
-    $customCount = $roles->where('is_system', false)->count();
-    $totalAssignedAccounts = $roles->sum('users_count');
+    $systemCount = $allRoles->where('is_system', true)->count();
+    $customCount = $allRoles->where('is_system', false)->count();
+    $totalAssignedAccounts = $allRoles->sum('users_count');
 @endphp
 <div class="brg-page-wrapper">
 
@@ -67,7 +67,7 @@
                 </div>
                 <span class="brg-metric-dots">&bull;&bull;&bull;</span>
             </div>
-            <div class="brg-metric-value">{{ number_format($roles->count(), 0, ',', '.') }}</div>
+            <div class="brg-metric-value">{{ number_format($allRoles->count(), 0, ',', '.') }}</div>
             <div class="brg-metric-footer">Seluruh peran terdaftar di sistem</div>
         </div>
 
@@ -123,7 +123,7 @@
     {{-- 3. MAIN DATA CARD --}}
     <div class="brg-main-card">
         <div class="brg-control-bar">
-            <div class="brg-filter-form">
+            <form id="roleFilterForm" action="{{ route('admin.roles.index') }}" method="GET" class="brg-filter-form">
                 <div class="brg-search-wrapper">
                     <span class="brg-search-icon">
                         <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -132,12 +132,25 @@
                     </span>
                     <input type="text"
                            id="roleSearchInput"
+                           name="search"
+                           value="{{ $search ?? '' }}"
                            placeholder="Cari kode, nama peran, atau deskripsi..."
                            class="brg-search-input"
-                           autocomplete="off"
-                           oninput="filterRoleTable(this.value)">
+                           autocomplete="off">
                 </div>
-            </div>
+
+                @if (request('per_page'))
+                    <input type="hidden" name="per_page" value="{{ request('per_page') }}">
+                @endif
+
+                @if (!empty($search))
+                    <x-btn-reset :href="route('admin.roles.index')" title="Reset Pencarian" />
+                @endif
+
+                <span style="color: #64748b; font-size: 0.8125rem; margin-left: auto; white-space: nowrap;">
+                    Total: <strong style="color: #0f172a;">{{ number_format($roles->total(), 0, ',', '.') }}</strong> peran
+                </span>
+            </form>
         </div>
 
         <div class="brg-table-scroll">
@@ -155,7 +168,7 @@
                 <tbody>
                     @forelse ($roles as $index => $role)
                         <tr class="role-row" data-search="{{ strtolower($role->role_cd . ' ' . $role->role_nm . ' ' . ($role->desc_txt ?? '')) }}">
-                            <td class="col-no tabular-nums">{{ $index + 1 }}</td>
+                            <td class="col-no tabular-nums">{{ ($roles->firstItem() ?? 1) + $index }}</td>
                             <td>
                                 <span class="usr-role-chip {{ $role->role_cd === 'SUPERADMIN' ? 'is-superadmin' : '' }}">
                                     {{ $role->role_cd }}
@@ -230,10 +243,30 @@
                 </tbody>
             </table>
         </div>
+
+        {{-- Pagination Standar ERP --}}
+        @include('penjualan.partials.pagination-modern', [
+            'paginator' => $roles,
+            'unit' => 'peran',
+        ])
     </div>
 </div>
 
 <script>
+    (function () {
+        const searchInput = document.getElementById('roleSearchInput');
+        const filterForm = document.getElementById('roleFilterForm');
+        if (searchInput && filterForm) {
+            let debounceTimer = null;
+            searchInput.addEventListener('input', function () {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(function () {
+                    filterForm.submit();
+                }, 450);
+            });
+        }
+    })();
+
     function closeAllActionDropdowns() {
         document.querySelectorAll('.action-dropdown-menu').forEach(function (menu) {
             menu.style.display = 'none';
@@ -241,14 +274,6 @@
         });
         document.querySelectorAll('.btn-action-trigger.active').forEach(function (btn) {
             btn.classList.remove('active');
-        });
-    }
-
-    function filterRoleTable(keyword) {
-        const q = (keyword || '').trim().toLowerCase();
-        document.querySelectorAll('#rolesTable .role-row').forEach(function (row) {
-            const hay = row.getAttribute('data-search') || '';
-            row.style.display = (!q || hay.includes(q)) ? '' : 'none';
         });
     }
 

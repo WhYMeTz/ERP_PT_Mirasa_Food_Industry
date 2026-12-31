@@ -10,11 +10,11 @@ use Illuminate\Support\Facades\DB;
 class SatuanService
 {
     /**
-     * Mengambil daftar master satuan dengan pagination.
+     * Query master satuan (belum soft-delete) dengan filter pencarian opsional.
      */
-    public function getAllPaginated(int $perPage = 15, ?string $search = null): LengthAwarePaginator
+    public function filteredQuery(?string $search = null)
     {
-        $query = MstSatuan::active();
+        $query = MstSatuan::where('deleted_st', false);
 
         if (!empty($search)) {
             $query->where(function ($q) use ($search) {
@@ -23,7 +23,17 @@ class SatuanService
             });
         }
 
-        return $query->orderBy('satuan_id', 'asc')->paginate($perPage);
+        return $query;
+    }
+
+    /**
+     * Mengambil daftar master satuan dengan pagination.
+     */
+    public function getAllPaginated(int $perPage = 15, ?string $search = null): LengthAwarePaginator
+    {
+        return $this->filteredQuery($search)
+            ->orderBy('satuan_id', 'asc')
+            ->paginate($perPage);
     }
 
     /**
@@ -52,6 +62,21 @@ class SatuanService
         return DB::transaction(function () use ($id, $data) {
             $satuan = MstSatuan::findOrFail($id);
             $satuan->update($data);
+            return $satuan->fresh();
+        });
+    }
+
+    /**
+     * Mengubah status aktif / nonaktif master satuan via DB Transaction.
+     */
+    public function toggleStatus(int $id): MstSatuan
+    {
+        return DB::transaction(function () use ($id) {
+            $satuan = MstSatuan::where('deleted_st', false)->findOrFail($id);
+            $satuan->update([
+                'active_st' => !$satuan->active_st,
+            ]);
+
             return $satuan->fresh();
         });
     }

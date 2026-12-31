@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Produksi\StoreBomRequest;
 use App\Http\Requests\Produksi\UpdateBomRequest;
 use App\Models\MasterData\MstBarang;
+use App\Models\Produksi\MstBomDtl;
+use App\Models\Produksi\MstBomHdr;
 use App\Services\Common\CodeGeneratorService;
 use App\Services\Produksi\BomService;
 use Exception;
@@ -33,7 +35,25 @@ class BomController extends Controller
 
         $bomList = $this->bomService->getAllPaginated($perPage, $search);
 
-        return view('master_data.resep.index', compact('bomList', 'search'));
+        $activeBomIds = MstBomHdr::active()->pluck('bom_id');
+        $totalResep = $activeBomIds->count();
+        $produkTerkover = MstBomHdr::active()
+            ->whereNotNull('barang_jadi_id')
+            ->distinct('barang_jadi_id')
+            ->count('barang_jadi_id');
+        $totalKomponen = $activeBomIds->isNotEmpty()
+            ? MstBomDtl::whereIn('bom_id', $activeBomIds)->where('deleted_st', false)->count()
+            : 0;
+        $rataKomponen = $totalResep > 0 ? round($totalKomponen / $totalResep, 1) : 0;
+
+        $bomStats = [
+            'total_resep'     => $totalResep,
+            'produk_terkover' => $produkTerkover,
+            'total_komponen'  => $totalKomponen,
+            'rata_komponen'   => $rataKomponen,
+        ];
+
+        return view('master_data.resep.index', compact('bomList', 'search', 'bomStats'));
     }
 
     /**

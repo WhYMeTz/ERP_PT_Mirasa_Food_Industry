@@ -295,11 +295,11 @@
         </table>
     </div>
 
-    @if ($customers->hasPages())
-        <div style="padding: 1rem 1.5rem; border-top: 1px solid #f1f5f9;">
-            {{ $customers->withQueryString()->links() }}
-        </div>
-    @endif
+    {{-- Pagination Standar ERP --}}
+    @include('penjualan.partials.pagination-modern', [
+        'paginator' => $customers,
+        'unit' => 'customer',
+    ])
     </div>
 </div>
 </div>

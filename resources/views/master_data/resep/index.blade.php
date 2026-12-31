@@ -3,6 +3,7 @@
 @section('title', 'Formula Resep Produksi (BOM) - ERP PT Mirasa')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/master/barang/barang-index.css') }}?v={{ file_exists(public_path('css/master/barang/barang-index.css')) ? filemtime(public_path('css/master/barang/barang-index.css')) : time() }}">
     <link rel="stylesheet" href="{{ asset('css/master/resep/resep-index.css') }}?v={{ file_exists(public_path('css/master/resep/resep-index.css')) ? filemtime(public_path('css/master/resep/resep-index.css')) : time() }}">
 @endpush
 
@@ -31,10 +32,77 @@
         </div>
     </div>
 
-    {{-- 2. MAIN DATA CARD (FILTER + TABLE + PAGINATION) --}}
+    {{-- 2. KPI SUMMARY CARDS (4 KOLOM MONOKROMATIK) --}}
+    <div class="brg-metrics-grid">
+        <div class="brg-metric-card">
+            <div class="brg-metric-top">
+                <div class="brg-metric-header-left">
+                    <span class="brg-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                    </span>
+                    <span class="brg-metric-label">Total Formula Resep</span>
+                </div>
+                <span class="brg-metric-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="brg-metric-value">{{ number_format($bomStats['total_resep'] ?? $bomList->total(), 0, ',', '.') }}</div>
+            <div class="brg-metric-footer">Formula BOM aktif terdaftar</div>
+        </div>
+
+        <div class="brg-metric-card">
+            <div class="brg-metric-top">
+                <div class="brg-metric-header-left">
+                    <span class="brg-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                        </svg>
+                    </span>
+                    <span class="brg-metric-label">Produk Target Terkover</span>
+                </div>
+                <span class="brg-metric-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="brg-metric-value">{{ number_format($bomStats['produk_terkover'] ?? 0, 0, ',', '.') }}</div>
+            <div class="brg-metric-footer">Produk output memiliki standar BOM</div>
+        </div>
+
+        <div class="brg-metric-card">
+            <div class="brg-metric-top">
+                <div class="brg-metric-header-left">
+                    <span class="brg-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/>
+                        </svg>
+                    </span>
+                    <span class="brg-metric-label">Total Baris Komposisi</span>
+                </div>
+                <span class="brg-metric-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="brg-metric-value">{{ number_format($bomStats['total_komponen'] ?? 0, 0, ',', '.') }}</div>
+            <div class="brg-metric-footer">Item bahan baku &amp; penolong aktif</div>
+        </div>
+
+        <div class="brg-metric-card">
+            <div class="brg-metric-top">
+                <div class="brg-metric-header-left">
+                    <span class="brg-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                        </svg>
+                    </span>
+                    <span class="brg-metric-label">Rata-rata Bahan / Resep</span>
+                </div>
+                <span class="brg-metric-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="brg-metric-value">{{ number_format($bomStats['rata_komponen'] ?? 0, 1, ',', '.') }}</div>
+            <div class="brg-metric-footer">Komponen rata-rata tiap formula</div>
+        </div>
+    </div>
+
+    {{-- 3. MAIN DATA CARD (FILTER + TABLE + PAGINATION) --}}
     <div class="bom-main-card">
         <div class="bom-control-bar">
-            <form action="{{ route('master.resep.index') }}" method="GET" class="bom-filter-form">
+            <form id="bomFilterForm" action="{{ route('master.resep.index') }}" method="GET" class="bom-filter-form">
                 <div class="bom-search-wrapper">
                     <span class="bom-search-icon">
                         <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -42,20 +110,20 @@
                         </svg>
                     </span>
                     <input type="text"
+                           id="bomSearchInput"
                            name="search"
                            value="{{ $search ?? '' }}"
                            placeholder="Cari kode resep, nama resep, atau produk target..."
-                           class="bom-search-input">
+                           class="bom-search-input"
+                           autocomplete="off">
                 </div>
 
                 @if (request('per_page'))
                     <input type="hidden" name="per_page" value="{{ request('per_page') }}">
                 @endif
 
-                <button type="submit" class="btn-bom-filter">Cari</button>
-
                 @if (!empty($search))
-                    <x-btn-reset :href="route('master.resep.index')" />
+                    <x-btn-reset :href="route('master.resep.index')" title="Reset Pencarian" />
                 @endif
 
                 <div class="bom-total-badge">
@@ -210,6 +278,20 @@
         window.appConfig = {
             resepBaseUrl: "{{ url('master-resep') }}"
         };
+
+        (function () {
+            const searchInput = document.getElementById('bomSearchInput');
+            const filterForm = document.getElementById('bomFilterForm');
+            if (searchInput && filterForm) {
+                let debounceTimer = null;
+                searchInput.addEventListener('input', function () {
+                    clearTimeout(debounceTimer);
+                    debounceTimer = setTimeout(function () {
+                        filterForm.submit();
+                    }, 450);
+                });
+            }
+        })();
     </script>
     <script src="{{ asset('js/master/resep/resep-index.js') }}?v={{ file_exists(public_path('js/master/resep/resep-index.js')) ? filemtime(public_path('js/master/resep/resep-index.js')) : time() }}"></script>
 @endpush

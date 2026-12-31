@@ -30,6 +30,36 @@ class SatuanController extends Controller
 
         $satuans = $this->satuanService->getAllPaginated($perPage, $search);
 
+        // Resolve numeric user IDs pada created_by/updated_by menjadi nama user
+        $actorIds = collect($satuans->items())
+            ->flatMap(fn ($s) => [$s->updated_by, $s->created_by])
+            ->filter(fn ($v) => is_numeric($v))
+            ->map(fn ($v) => (int) $v)
+            ->unique()
+            ->values();
+        $actorNameMap = $actorIds->isNotEmpty()
+            ? \App\Models\User::whereIn('id', $actorIds)->pluck('name', 'id')->toArray()
+            : [];
+
+        $totalSatuan = \App\Models\MasterData\MstSatuan::where('deleted_st', false)
+            ->where('active_st', true)
+            ->count();
+        $dipakaiBarang = \App\Models\MasterData\MstBarang::where('deleted_st', false)
+            ->where('active_st', true)
+            ->whereNotNull('satuan_dasar_id')
+            ->distinct('satuan_dasar_id')
+            ->count('satuan_dasar_id');
+        $totalBarangAktif = \App\Models\MasterData\MstBarang::where('deleted_st', false)
+            ->where('active_st', true)
+            ->count();
+
+        $satuanStats = [
+            'total'          => $totalSatuan,
+            'dipakai_barang' => $dipakaiBarang,
+            'belum_dipakai'  => max(0, $totalSatuan - $dipakaiBarang),
+            'total_barang'   => $totalBarangAktif,
+        ];
+
         if ($request->wantsJson()) {
             return response()->json([
                 'status'  => 'success',
@@ -38,7 +68,7 @@ class SatuanController extends Controller
             ]);
         }
 
-        return view('master_data.satuan.index', compact('satuans', 'search'));
+        return view('master_data.satuan.index', compact('satuans', 'search', 'satuanStats', 'actorNameMap'));
     }
 
     /**
@@ -103,6 +133,33 @@ class SatuanController extends Controller
         return redirect()
             ->route('master.satuan.index')
             ->with('success', 'Data satuan berhasil diperbarui.');
+    }
+
+    /**
+     * Mengubah status aktif / nonaktif master satuan via AJAX atau form.
+     */
+    public function toggleStatus(Request $request, int $id): RedirectResponse|JsonResponse
+    {
+        abort_unless($request->user()->canEditMasterSatuan(), 403, 'Anda tidak memiliki hak akses untuk mengubah status satuan.');
+
+        $satuan = $this->satuanService->toggleStatus($id);
+        $statusText = $satuan->active_st ? 'diaktifkan kembali' : 'dinonaktifkan';
+        $activeCount = \App\Models\MasterData\MstSatuan::where('deleted_st', false)
+            ->where('active_st', true)
+            ->count();
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'status'       => 'success',
+                'message'      => "Satuan '{$satuan->satuan_cd} - {$satuan->satuan_nm}' berhasil {$statusText}.",
+                'active_st'    => (bool) $satuan->active_st,
+                'active_count' => $activeCount,
+            ]);
+        }
+
+        return redirect()
+            ->route('master.satuan.index')
+            ->with('success', "Satuan '{$satuan->satuan_cd}' berhasil {$statusText}.");
     }
 
     /**

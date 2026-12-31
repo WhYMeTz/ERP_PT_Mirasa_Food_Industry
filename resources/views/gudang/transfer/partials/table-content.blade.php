@@ -16,14 +16,30 @@
         <tbody>
             @forelse ($transfers as $idx => $row)
                 @php $menuId = 'actionMenuTransfer_' . $row->transfer_id; @endphp
-                <tr>
+                <tr ondblclick="openTransferDetailModal({{ $row->transfer_id }})" class="transfer-clickable-row">
                     <td class="cell-center cell-no">{{ $transfers->firstItem() + $idx }}</td>
                     <td>
-                        <a href="{{ route('gudang.transfer.show', $row->transfer_id) }}" class="transfer-doc-link">
+                        <a href="{{ route('gudang.transfer.show', $row->transfer_id) }}"
+                           onclick="openTransferDetailModal({{ $row->transfer_id }}, event)"
+                           class="transfer-doc-link">
                             {{ $row->transfer_no }}
                         </a>
                         @if($row->no_surat_jalan)
                             <div class="transfer-subtext">SJ: {{ $row->no_surat_jalan }}</div>
+                        @endif
+                        @if($row->tipe_transfer === 'PINJAMAN')
+                            <div><span class="transfer-type-badge is-pinjaman">PINJAMAN</span></div>
+                        @elseif($row->tipe_transfer === 'PENGEMBALIAN')
+                            <div>
+                                <span class="transfer-type-badge is-pengembalian">PENGEMBALIAN</span>
+                                @if($row->parentPinjaman)
+                                    <div>
+                                        <a href="{{ route('gudang.transfer.show', $row->parentPinjaman->transfer_id) }}" class="transfer-ref-link">
+                                            Ref: {{ $row->parentPinjaman->transfer_no }}
+                                        </a>
+                                    </div>
+                                @endif
+                            </div>
                         @endif
                     </td>
                     <td>{{ Carbon\Carbon::parse($row->transfer_tgl)->format('d/m/Y') }}</td>
@@ -40,27 +56,7 @@
                         <div class="transfer-subtext">{{ $row->details->count() }} Baris</div>
                     </td>
                     <td class="cell-center">
-                        @if($row->isInTransit())
-                            <span class="transfer-pill-dot is-transit">
-                                <span class="dot"></span>
-                                <span>Dalam Perjalanan</span>
-                            </span>
-                        @elseif($row->status_st === 'COMPLETED')
-                            <span class="transfer-pill-dot is-completed">
-                                <span class="dot"></span>
-                                <span>COMPLETED</span>
-                            </span>
-                        @elseif($row->isPosted())
-                            <span class="transfer-pill-dot is-posted">
-                                <span class="dot"></span>
-                                <span>POSTED</span>
-                            </span>
-                        @else
-                            <span class="transfer-pill-dot is-void">
-                                <span class="dot"></span>
-                                <span>VOID</span>
-                            </span>
-                        @endif
+                        @include('gudang.transfer.partials.status-badge', ['row' => $row])
                     </td>
                     <td class="cell-center">
                         <button type="button" class="btn-action-trigger" onclick="toggleSmartActionDropdown(this, event, '{{ $menuId }}')">
@@ -70,12 +66,18 @@
                             </svg>
                         </button>
                         <div id="{{ $menuId }}" class="action-dropdown-menu">
-                            <a href="{{ route('gudang.transfer.show', $row->transfer_id) }}" class="action-dropdown-item">
+                            <button type="button" class="action-dropdown-item" onclick="openTransferDetailModal({{ $row->transfer_id }})">
                                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                                 </svg>
-                                <span>Lihat Dokumen</span>
+                                <span>Lihat Detail</span>
+                            </button>
+                            <a href="{{ route('gudang.transfer.show', $row->transfer_id) }}" class="action-dropdown-item">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+                                </svg>
+                                <span>Buka Layar Penuh</span>
                             </a>
                             <a href="{{ route('gudang.transfer.pdf', $row->transfer_id) }}" target="_blank" class="action-dropdown-item">
                                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -105,6 +107,14 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
                                     </svg>
                                     <span>Konfirmasi Terima Barang</span>
+                                </button>
+                            @endif
+                            @if($row->tipe_transfer === 'PINJAMAN' && in_array($row->loan_status_st, ['DIPINJAMKAN', 'DIKEMBALIKAN_SEBAGIAN'], true) && (auth()->user()?->isSuperAdmin() || auth()->user()?->canAccessGudang((int) $row->gudang_tujuan_id)))
+                                <button type="button" class="action-dropdown-item" onclick="openReturnLoanModal({{ $row->transfer_id }})">
+                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/>
+                                    </svg>
+                                    <span>Kembalikan Barang</span>
                                 </button>
                             @endif
                             @if(($row->isPosted() || $row->isInTransit()) && Auth::user()?->canVoidTransfer())

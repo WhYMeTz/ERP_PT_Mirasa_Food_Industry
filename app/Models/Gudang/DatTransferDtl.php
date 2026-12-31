@@ -24,6 +24,7 @@ class DatTransferDtl extends Model
         'qty_transfer',
         'qty_terima',
         'qty_selisih',
+        'qty_dikembalikan',
         'harga_satuan',
         'total_harga',
         'catatan_txt',
@@ -37,10 +38,11 @@ class DatTransferDtl extends Model
 
     protected $casts = [
         'expired_tgl'  => 'date',
-        'qty_transfer' => 'decimal:4',
-        'qty_terima'   => 'decimal:4',
-        'qty_selisih'  => 'decimal:4',
-        'harga_satuan' => 'decimal:4',
+        'qty_transfer'     => 'decimal:4',
+        'qty_terima'       => 'decimal:4',
+        'qty_selisih'      => 'decimal:4',
+        'qty_dikembalikan' => 'decimal:4',
+        'harga_satuan'     => 'decimal:4',
         'total_harga'  => 'decimal:4',
         'deleted_st'   => 'boolean',
         'active_st'    => 'boolean',

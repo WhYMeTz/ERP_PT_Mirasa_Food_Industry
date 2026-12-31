@@ -96,7 +96,8 @@
                         <strong>{{ $suggestedNo }}</strong>
                     </div>
 
-                    <div class="transfer-transit-toggle" role="radiogroup" aria-label="Metode Pengiriman">
+                    <div id="transitToggleGroup" class="transfer-transit-toggle" role="radiogroup" aria-label="Metode Pengiriman">
+                        <input type="hidden" name="is_transit" id="isTransitHiddenFallback" value="1" disabled>
                         <label class="transfer-transit-option">
                             <input type="radio" name="is_transit" value="0" {{ old('is_transit', '0') == '0' ? 'checked' : '' }}>
                             <span>Langsung Diterima</span>
@@ -119,7 +120,9 @@
                     <select name="gudang_asal_id" id="gudang_asal_id" class="form-control" required onchange="onGudangAsalChange(this)">
                         <option value="">-- Pilih Gudang Asal --</option>
                         @foreach ($allowedGudangs as $gdg)
-                            <option value="{{ $gdg->gudang_id }}" {{ old('gudang_asal_id') == $gdg->gudang_id ? 'selected' : '' }}>
+                            <option value="{{ $gdg->gudang_id }}"
+                                    data-entity="{{ strtoupper(trim((string) ($gdg->entity_cd ?? ''))) }}"
+                                    {{ old('gudang_asal_id') == $gdg->gudang_id ? 'selected' : '' }}>
                                 {{ $gdg->gudang_nm }} ({{ $gdg->gudang_cd }})
                             </option>
                         @endforeach
@@ -133,7 +136,9 @@
                     <select name="gudang_tujuan_id" id="gudang_tujuan_id" class="form-control" required>
                         <option value="">-- Pilih Gudang Tujuan --</option>
                         @foreach ($allGudangs as $gdg)
-                            <option value="{{ $gdg->gudang_id }}" {{ old('gudang_tujuan_id') == $gdg->gudang_id ? 'selected' : '' }}>
+                            <option value="{{ $gdg->gudang_id }}"
+                                    data-entity="{{ strtoupper(trim((string) ($gdg->entity_cd ?? ''))) }}"
+                                    {{ old('gudang_tujuan_id') == $gdg->gudang_id ? 'selected' : '' }}>
                                 {{ $gdg->gudang_nm }} ({{ $gdg->gudang_cd }}) - {{ $gdg->tipe_gudang_cd ?? 'Gudang' }}
                             </option>
                         @endforeach
@@ -172,6 +177,13 @@
                     <label for="no_segel" class="form-label">No. Segel</label>
                     <input type="text" name="no_segel" id="no_segel" value="{{ old('no_segel') }}" maxlength="60" class="form-control" placeholder="Contoh: SEAL-00124">
                 </div>
+            </div>
+
+            <div id="crossEntityBanner" class="transfer-cross-entity-banner" role="status" style="display: none;">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span>Transfer Lintas Perusahaan: otomatis tercatat sebagai Pinjaman dengan mode Kirim (In-Transit) — pengirimannya wajib melewati <strong>Konfirmasi Terima</strong> oleh gudang peminjam sebelum stok bertambah, dan batch yang sudah dibayar (Lunas/Sebagian) terkunci.</span>
             </div>
         </div>
 

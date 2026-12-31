@@ -74,6 +74,10 @@ class TransferGudangService
             }
         }
 
+        if (!empty($filters['tipe_transfer'])) {
+            $query->where($alias . 'tipe_transfer', $filters['tipe_transfer']);
+        }
+
         if (!empty($filters['start_date'])) {
             $query->whereDate($alias . 'transfer_tgl', '>=', $filters['start_date']);
         }
@@ -90,7 +94,7 @@ class TransferGudangService
      */
     public function getPaginated(array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
-        $query = DatTransferHdr::with(['gudangAsal', 'gudangTujuan', 'details.barang.satuanDasar'])
+        $query = DatTransferHdr::with(['gudangAsal', 'gudangTujuan', 'details.barang.satuanDasar', 'parentPinjaman'])
             ->where('deleted_st', false);
 
         $this->applyHeaderFilters($query, $filters);
@@ -154,6 +158,10 @@ class TransferGudangService
             $query->where('gudang_tujuan_id', $filters['gudang_tujuan_id']);
         }
 
+        if (!empty($filters['tipe_transfer'])) {
+            $query->where('tipe_transfer', $filters['tipe_transfer']);
+        }
+
         if (!empty($filters['start_date'])) {
             $query->whereDate('transfer_tgl', '>=', $filters['start_date']);
         }
@@ -189,9 +197,87 @@ class TransferGudangService
             'gudangTujuan', 
             'details.barang.satuanDasar',
             'jurnal',
+            'parentPinjaman',
+            'pengembalianList.gudangAsal',
+            'pengembalianList.gudangTujuan',
+            'pengembalianList.details.barang.satuanDasar',
+            'createdBy',
+            'receivedBy',
+            'voidBy',
         ])
         ->where('deleted_st', false)
         ->findOrFail($id);
+    }
+
+    /**
+     * Deteksi status pembayaran hutang supplier untuk suatu barang & batch.
+     * Rantai: dat_terima_dtl -> dat_terima_hdr -> dat_hutang_dtl -> dat_hutang_hdr.
+     */
+    public function resolveBatchPaymentStatus(int $barangId, string $batchNo): array
+    {
+        $batchNo = trim($batchNo);
+        if ($barangId <= 0 || $batchNo === '') {
+            return [
+                'is_paid'           => false,
+                'status_pembayaran' => null,
+                'hutang_no'         => null,
+            ];
+        }
+
+        $rows = DB::table('dat_terima_dtl as td')
+            ->join('dat_terima_hdr as th', 'th.terima_id', '=', 'td.terima_id')
+            ->join('dat_hutang_dtl as hd', function ($join) {
+                $join->on(function ($q) {
+                    $q->whereColumn('hd.terima_dtl_id', 'td.terimadtl_id')
+                        ->orWhere(function ($q2) {
+                            $q2->whereNull('hd.terima_dtl_id')
+                                ->whereColumn('hd.terima_id', 'th.terima_id')
+                                ->whereColumn('hd.barang_id', 'td.barang_id');
+                        });
+                });
+            })
+            ->join('dat_hutang_hdr as hh', 'hh.hutang_id', '=', 'hd.hutang_id')
+            ->where('td.barang_id', $barangId)
+            ->where('td.batch_no', $batchNo)
+            ->where('td.deleted_st', false)
+            ->where('th.deleted_st', false)
+            ->whereRaw("COALESCE(th.status_cd, '') != 'VOID'")
+            ->where('hd.deleted_st', false)
+            ->where('hh.deleted_st', false)
+            ->whereRaw("COALESCE(hh.status_pembayaran, '') != 'DIBATALKAN'")
+            ->select([
+                'hh.hutang_no',
+                'hh.status_pembayaran',
+                'hh.total_dibayar',
+            ])
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return [
+                'is_paid'           => false,
+                'status_pembayaran' => null,
+                'hutang_no'         => null,
+            ];
+        }
+
+        foreach ($rows as $row) {
+            $status = strtoupper(trim((string) ($row->status_pembayaran ?? '')));
+            $totalDibayar = (float) ($row->total_dibayar ?? 0);
+            if (in_array($status, ['LUNAS', 'SEBAGIAN'], true) || $totalDibayar > 0) {
+                return [
+                    'is_paid'           => true,
+                    'status_pembayaran' => $status !== '' ? $status : 'SEBAGIAN',
+                    'hutang_no'         => $row->hutang_no,
+                ];
+            }
+        }
+
+        $first = $rows->first();
+        return [
+            'is_paid'           => false,
+            'status_pembayaran' => $first->status_pembayaran ?? null,
+            'hutang_no'         => $first->hutang_no ?? null,
+        ];
     }
 
     /**
@@ -209,9 +295,23 @@ class TransferGudangService
             $query->where('barang_id', $barangId);
         }
 
-        return $query->orderBy('barang_id', 'asc')
+        $batches = $query->orderBy('barang_id', 'asc')
             ->orderBy('created_at', 'asc') // FIFO
             ->get();
+
+        $paymentCache = [];
+        foreach ($batches as $batch) {
+            $cacheKey = $batch->barang_id . '|' . (string) $batch->batch_no;
+            if (!isset($paymentCache[$cacheKey])) {
+                $paymentCache[$cacheKey] = $this->resolveBatchPaymentStatus((int) $batch->barang_id, (string) $batch->batch_no);
+            }
+            $payInfo = $paymentCache[$cacheKey];
+            $batch->setAttribute('is_paid', $payInfo['is_paid']);
+            $batch->setAttribute('payment_status', $payInfo['status_pembayaran']);
+            $batch->setAttribute('hutang_no', $payInfo['hutang_no']);
+        }
+
+        return $batches;
     }
 
     /**
@@ -239,6 +339,15 @@ class TransferGudangService
             $transferTgl = !empty($data['transfer_tgl']) ? $data['transfer_tgl'] : date('Y-m-d');
             $isTransit = (bool) ($data['is_transit'] ?? false);
 
+            $entityAsal = $this->resolveEntityCode($gudangAsal);
+            $entityTujuan = $this->resolveEntityCode($gudangTujuan);
+            $isCrossEntity = ($entityAsal !== '' && $entityTujuan !== '' && $entityAsal !== $entityTujuan);
+            if ($isCrossEntity) {
+                $isTransit = true;
+            }
+            $tipeTransfer = $isCrossEntity ? 'PINJAMAN' : 'INTERNAL';
+            $loanStatusSt = ($isCrossEntity && !$isTransit) ? 'DIPINJAMKAN' : 'NONE';
+
             $candidateNo = !empty($data['transfer_no']) ? trim((string) $data['transfer_no']) : '';
             $isValidPattern = $candidateNo !== ''
                 && preg_match('/^\d{3,}\/TRF\/[A-Z0-9\-]+\/\d{2}\/\d{2}$/i', $candidateNo) === 1
@@ -264,9 +373,13 @@ class TransferGudangService
                 'sopir_nama'       => !empty($data['sopir_nama']) ? trim($data['sopir_nama']) : null,
                 'nopol_kendaraan'  => !empty($data['nopol_kendaraan']) ? trim($data['nopol_kendaraan']) : null,
                 'catatan_txt'      => !empty($data['catatan_txt']) ? trim($data['catatan_txt']) : null,
-                'status_st'        => $isTransit ? 'IN_TRANSIT' : 'POSTED',
-                'total_qty'        => 0,
-                'total_nilai'      => 0,
+                'status_st'                => $isTransit ? 'IN_TRANSIT' : 'POSTED',
+                'tipe_transfer'            => $tipeTransfer,
+                'loan_status_st'           => $loanStatusSt,
+                'total_qty'                => 0,
+                'total_nilai'              => 0,
+                'total_nilai_pinjaman'     => 0,
+                'total_nilai_dikembalikan' => 0,
                 'created_by'       => $user->name ?? 'SYSTEM',
                 'updated_by'       => $user->name ?? 'SYSTEM',
             ]);
@@ -341,6 +454,16 @@ class TransferGudangService
                     throw new Exception("Stok batch '{$batchNo}' ({$barangNm}) di {$gudangAsal->gudang_nm} tidak mencukupi (Tersedia: {$sisaQtyAsal}, Diminta: {$qtyTransfer}).");
                 }
 
+                if ($isCrossEntity) {
+                    $paymentInfo = $this->resolveBatchPaymentStatus($barangId, $batchNo);
+                    if ($paymentInfo['is_paid'] === true) {
+                        $barang = $barang ?? MstBarang::find($barangId);
+                        $barangNm = $barang ? $barang->barang_nm : "Barang #{$barangId}";
+                        $hutangRef = !empty($paymentInfo['hutang_no']) ? " (Hutang: {$paymentInfo['hutang_no']})" : '';
+                        throw new Exception("Transfer lintas entitas ({$entityAsal} -> {$entityTujuan}) ditolak: Barang '{$barangNm}' batch '{$batchNo}' sudah berstatus {$paymentInfo['status_pembayaran']}{$hutangRef} dan tidak dapat dipinjamkan.");
+                    }
+                }
+
                 $hargaSatuan = (float) $stokAsal->harga_satuan;
                 $expiredTgl = $stokAsal->expired_tgl;
                 $totalHarga = $qtyTransfer * $hargaSatuan;
@@ -400,8 +523,9 @@ class TransferGudangService
 
             // Update total di Header
             $header->update([
-                'total_qty'   => $totalQty,
-                'total_nilai' => $totalNilai,
+                'total_qty'            => $totalQty,
+                'total_nilai'          => $totalNilai,
+                'total_nilai_pinjaman' => ($isCrossEntity && !$isTransit) ? $totalNilai : 0,
             ]);
 
             if (!$isTransit) {
@@ -429,6 +553,7 @@ class TransferGudangService
             }
 
             $gudangAsalNm = $header->gudangAsal?->gudang_nm ?? 'Gudang Asal';
+            $totalNilaiTerima = 0.0;
             foreach ($header->details as $dtl) {
                 $qtyKirim = (float) $dtl->qty_transfer;
                 if ($qtyKirim <= 0) {
@@ -457,8 +582,12 @@ class TransferGudangService
                     'updated_by'  => $user->name ?? 'SYSTEM',
                 ]);
 
+                $totalNilaiTerima += round($qtyTerima * (float) $dtl->harga_satuan, 4);
+
                 if ($qtyTerima > 0) {
-                    $ketIn = "Transfer Masuk Diterima ({$header->transfer_no}) dari {$gudangAsalNm}";
+                    $ketIn = $header->tipe_transfer === 'PENGEMBALIAN'
+                        ? "Terima Pengembalian Pinjaman ({$header->transfer_no}) dari {$gudangAsalNm}"
+                        : "Transfer Masuk Diterima ({$header->transfer_no}) dari {$gudangAsalNm}";
                     $this->stokService->addStock(
                         gudangId: (int) $header->gudang_tujuan_id,
                         barangId: (int) $dtl->barang_id,
@@ -473,12 +602,109 @@ class TransferGudangService
                 }
             }
 
+            if ($header->tipe_transfer === 'PENGEMBALIAN' && !empty($header->ref_transfer_id)) {
+                $header->update([
+                    'status_st'     => 'COMPLETED',
+                    'received_by'   => $user->name ?? 'SYSTEM',
+                    'received_at'   => now(),
+                    'receive_notes' => $notes ? trim($notes) : null,
+                    'updated_by'    => $user->name ?? 'SYSTEM',
+                ]);
+
+                $pinjaman = DatTransferHdr::with(['details'])
+                    ->where('deleted_st', false)
+                    ->lockForUpdate()
+                    ->findOrFail($header->ref_transfer_id);
+
+                $nilaiKredit1121 = 0.0;
+
+                if ($header->return_mode === 'SAME_ITEM') {
+                    $nilaiPinjamanEkuivalen = 0.0;
+                    foreach ($header->details as $retDtl) {
+                        $qtyToAllocate = (float) ($retDtl->qty_terima ?? 0);
+                        if ($qtyToAllocate <= 0) {
+                            continue;
+                        }
+
+                        $matchingDtls = $pinjaman->details
+                            ->where('barang_id', (int) $retDtl->barang_id)
+                            ->sortBy('transfer_dtl_id');
+
+                        foreach ($matchingDtls as $pDtl) {
+                            if ($qtyToAllocate <= 0) {
+                                break;
+                            }
+                            $qtyPinjam = $pDtl->qty_terima !== null ? (float) $pDtl->qty_terima : (float) $pDtl->qty_transfer;
+                            $sisaRow = max(0, round($qtyPinjam - (float) ($pDtl->qty_dikembalikan ?? 0), 4));
+                            if ($sisaRow <= 0) {
+                                continue;
+                            }
+                            $alloc = min($sisaRow, $qtyToAllocate);
+                            $pDtl->update([
+                                'qty_dikembalikan' => round((float) ($pDtl->qty_dikembalikan ?? 0) + $alloc, 4),
+                                'updated_by'       => $user->name ?? 'SYSTEM',
+                            ]);
+                            $nilaiPinjamanEkuivalen += round($alloc * (float) $pDtl->harga_satuan, 4);
+                            $qtyToAllocate = max(0, round($qtyToAllocate - $alloc, 4));
+                        }
+                    }
+
+                    $nilaiKredit1121 = round($nilaiPinjamanEkuivalen, 4);
+                    $newTotalDikembalikan = round((float) $pinjaman->total_nilai_dikembalikan + $nilaiKredit1121, 4);
+                    $pinjaman->refresh();
+                    $allReturned = $pinjaman->details->every(function ($pDtl) {
+                        $qtyPinjam = $pDtl->qty_terima !== null ? (float) $pDtl->qty_terima : (float) $pDtl->qty_transfer;
+                        return round($qtyPinjam - (float) ($pDtl->qty_dikembalikan ?? 0), 4) <= 0.0001;
+                    });
+                    $hasAnyReturnedQty = $pinjaman->details->contains(fn ($d) => (float) ($d->qty_dikembalikan ?? 0) > 0.0001);
+
+                    if ($allReturned) {
+                        $newLoanStatus = 'DIKEMBALIKAN_LUNAS';
+                    } elseif ($hasAnyReturnedQty || $newTotalDikembalikan > 0.0001) {
+                        $newLoanStatus = 'DIKEMBALIKAN_SEBAGIAN';
+                    } else {
+                        $newLoanStatus = 'DIPINJAMKAN';
+                    }
+                } else {
+                    $sisaNilaiPinjaman = max(0, round((float) $pinjaman->total_nilai_pinjaman - (float) $pinjaman->total_nilai_dikembalikan, 4));
+                    $nilaiKredit1121 = min(round($totalNilaiTerima, 4), $sisaNilaiPinjaman);
+                    $newTotalDikembalikan = round((float) $pinjaman->total_nilai_dikembalikan + $nilaiKredit1121, 4);
+                    $sisaSetelah = max(0, round((float) $pinjaman->total_nilai_pinjaman - $newTotalDikembalikan, 4));
+
+                    if ($newTotalDikembalikan <= 0.0001) {
+                        $newLoanStatus = 'DIPINJAMKAN';
+                    } elseif ($sisaSetelah <= 1.0) {
+                        $newLoanStatus = 'DIKEMBALIKAN_LUNAS';
+                    } else {
+                        $newLoanStatus = 'DIKEMBALIKAN_SEBAGIAN';
+                    }
+                }
+
+                $pinjaman->update([
+                    'total_nilai_dikembalikan' => $newTotalDikembalikan,
+                    'loan_status_st'           => $newLoanStatus,
+                    'updated_by'               => $user->name ?? 'SYSTEM',
+                ]);
+
+                $header->load(['details.barang.jenisBarang', 'gudangAsal', 'gudangTujuan']);
+                $this->createLoanReturnJournal($header, $pinjaman, $nilaiKredit1121, $user);
+
+                return $header;
+            }
+
+            $entityAsal = $this->resolveEntityCode($header->gudangAsal);
+            $entityTujuan = $this->resolveEntityCode($header->gudangTujuan);
+            $isCrossEntity = ($entityAsal !== '' && $entityTujuan !== '' && $entityAsal !== $entityTujuan);
+
             $header->update([
-                'status_st'     => 'COMPLETED',
-                'received_by'   => $user->name ?? 'SYSTEM',
-                'received_at'   => now(),
-                'receive_notes' => $notes ? trim($notes) : null,
-                'updated_by'    => $user->name ?? 'SYSTEM',
+                'status_st'            => 'COMPLETED',
+                'tipe_transfer'        => $isCrossEntity ? 'PINJAMAN' : 'INTERNAL',
+                'loan_status_st'       => $isCrossEntity ? 'DIPINJAMKAN' : 'NONE',
+                'total_nilai_pinjaman' => $isCrossEntity ? round($totalNilaiTerima, 4) : 0,
+                'received_by'          => $user->name ?? 'SYSTEM',
+                'received_at'          => now(),
+                'receive_notes'        => $notes ? trim($notes) : null,
+                'updated_by'           => $user->name ?? 'SYSTEM',
             ]);
 
             $header->load(['details.barang.jenisBarang', 'gudangAsal', 'gudangTujuan']);
@@ -502,6 +728,16 @@ class TransferGudangService
 
             if ($header->status_st === 'VOID') {
                 throw new Exception("Dokumen transfer '{$header->transfer_no}' sudah berstatus VOID sebelumnya.");
+            }
+
+            if ($header->tipe_transfer === 'PINJAMAN') {
+                $hasActiveReturns = DatTransferHdr::where('ref_transfer_id', $header->transfer_id)
+                    ->where('deleted_st', false)
+                    ->where('status_st', '!=', 'VOID')
+                    ->exists();
+                if ($hasActiveReturns || (float) $header->total_nilai_dikembalikan > 0) {
+                    throw new Exception("Dokumen pinjaman '{$header->transfer_no}' sudah memiliki pengembalian aktif. Batalkan (VOID) dokumen pengembalian terkait terlebih dahulu.");
+                }
             }
 
             $gudangAsal = $header->gudangAsal;
@@ -584,8 +820,530 @@ class TransferGudangService
                 'updated_by'  => $user->name ?? 'SYSTEM',
             ]);
 
+            // 5. Jika yang di-VOID adalah dokumen PENGEMBALIAN yang sudah COMPLETED/POSTED, rollback status & nilai pada dokumen pinjaman induk
+            if ($header->tipe_transfer === 'PENGEMBALIAN' && !$wasInTransit && !empty($header->ref_transfer_id)) {
+                $pinjaman = DatTransferHdr::with(['details'])
+                    ->where('deleted_st', false)
+                    ->lockForUpdate()
+                    ->find($header->ref_transfer_id);
+
+                if ($pinjaman) {
+                    $rollbackNilai = 0.0;
+
+                    if ($header->return_mode === 'SAME_ITEM') {
+                        foreach ($header->details as $retDtl) {
+                            $qtyToRollback = $retDtl->qty_terima !== null ? (float) $retDtl->qty_terima : (float) $retDtl->qty_transfer;
+                            if ($qtyToRollback <= 0) {
+                                continue;
+                            }
+
+                            $matchingPinjamanDtls = $pinjaman->details
+                                ->where('barang_id', (int) $retDtl->barang_id)
+                                ->sortByDesc('transfer_dtl_id');
+
+                            foreach ($matchingPinjamanDtls as $pDtl) {
+                                if ($qtyToRollback <= 0) {
+                                    break;
+                                }
+                                $currentReturned = (float) ($pDtl->qty_dikembalikan ?? 0);
+                                if ($currentReturned <= 0) {
+                                    continue;
+                                }
+                                $deduct = min($currentReturned, $qtyToRollback);
+                                $newReturned = max(0, round($currentReturned - $deduct, 4));
+                                $pDtl->update([
+                                    'qty_dikembalikan' => $newReturned,
+                                    'updated_by'       => $user->name ?? 'SYSTEM',
+                                ]);
+                                $rollbackNilai += round($deduct * (float) $pDtl->harga_satuan, 4);
+                                $qtyToRollback = max(0, round($qtyToRollback - $deduct, 4));
+                            }
+                        }
+                    } else {
+                        $totalNilaiTerima = $header->details->sum(function ($d) {
+                            $qty = $d->qty_terima !== null ? (float) $d->qty_terima : (float) $d->qty_transfer;
+                            return round($qty * (float) $d->harga_satuan, 4);
+                        });
+                        $rollbackNilai = min((float) $pinjaman->total_nilai_dikembalikan, round($totalNilaiTerima, 4));
+                    }
+
+                    $newTotalDikembalikan = max(0, round((float) $pinjaman->total_nilai_dikembalikan - $rollbackNilai, 4));
+                    $pinjaman->refresh();
+                    $hasAnyReturnedQty = $pinjaman->details->contains(fn ($d) => (float) ($d->qty_dikembalikan ?? 0) > 0.0001);
+                    $newLoanStatus = ($newTotalDikembalikan > 0.0001 || $hasAnyReturnedQty)
+                        ? 'DIKEMBALIKAN_SEBAGIAN'
+                        : 'DIPINJAMKAN';
+
+                    $pinjaman->update([
+                        'total_nilai_dikembalikan' => $newTotalDikembalikan,
+                        'loan_status_st'           => $newLoanStatus,
+                        'updated_by'               => $user->name ?? 'SYSTEM',
+                    ]);
+                }
+            }
+
             return $header;
         });
+    }
+
+    /**
+     * Hitung kuantitas dan nilai pengembalian yang sedang berstatus IN_TRANSIT
+     * untuk dokumen pinjaman tertentu agar tidak terjadi double-return.
+     *
+     * @return array{qty_by_barang: array<int, float>, total_nilai: float, has_diff_item: bool}
+     */
+    protected function getInTransitReturnSummary(DatTransferHdr $pinjaman, bool $lock = false): array
+    {
+        $query = DatTransferHdr::with('details')
+            ->where('ref_transfer_id', $pinjaman->transfer_id)
+            ->where('tipe_transfer', 'PENGEMBALIAN')
+            ->where('status_st', 'IN_TRANSIT')
+            ->where('deleted_st', false);
+
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+
+        $inTransitReturns = $query->get();
+
+        $qtyByBarang = [];
+        $diffItemNilai = 0.0;
+        $hasDiffItem = false;
+
+        foreach ($inTransitReturns as $ret) {
+            if ($ret->return_mode === 'DIFF_ITEM') {
+                $hasDiffItem = true;
+                $diffItemNilai += (float) $ret->total_nilai;
+                continue;
+            }
+
+            foreach ($ret->details as $retDtl) {
+                $bId = (int) $retDtl->barang_id;
+                $qtyByBarang[$bId] = round(($qtyByBarang[$bId] ?? 0) + (float) $retDtl->qty_transfer, 4);
+            }
+        }
+
+        $remainingByBarang = $qtyByBarang;
+        $sameItemNilai = 0.0;
+
+        foreach ($pinjaman->details->sortBy('transfer_dtl_id') as $pDtl) {
+            $bId = (int) $pDtl->barang_id;
+            $rem = $remainingByBarang[$bId] ?? 0.0;
+            if ($rem <= 0) {
+                continue;
+            }
+            $qtyPinjam = $pDtl->qty_terima !== null ? (float) $pDtl->qty_terima : (float) $pDtl->qty_transfer;
+            $sisaRow = max(0, round($qtyPinjam - (float) ($pDtl->qty_dikembalikan ?? 0), 4));
+            if ($sisaRow <= 0) {
+                continue;
+            }
+            $alloc = min($sisaRow, $rem);
+            $sameItemNilai += round($alloc * (float) $pDtl->harga_satuan, 4);
+            $remainingByBarang[$bId] = max(0, round($rem - $alloc, 4));
+        }
+
+        return [
+            'qty_by_barang' => $qtyByBarang,
+            'total_nilai'   => round($sameItemNilai + $diffItemNilai, 4),
+            'has_diff_item' => $hasDiffItem,
+        ];
+    }
+
+    /**
+     * Ambil data formulir pengembalian pinjaman lintas entitas
+     */
+    public function getReturnFormData(int $pinjamanId): array
+    {
+        $pinjaman = DatTransferHdr::with([
+            'gudangAsal',
+            'gudangTujuan',
+            'details.barang.satuanDasar',
+        ])
+            ->where('deleted_st', false)
+            ->findOrFail($pinjamanId);
+
+        if ($pinjaman->tipe_transfer !== 'PINJAMAN') {
+            throw new Exception("Dokumen '{$pinjaman->transfer_no}' bukan dokumen pinjaman lintas entitas.");
+        }
+
+        if (!in_array($pinjaman->loan_status_st, ['DIPINJAMKAN', 'DIKEMBALIKAN_SEBAGIAN'], true)) {
+            throw new Exception("Pinjaman '{$pinjaman->transfer_no}' tidak dapat dikembalikan (status pinjaman: {$pinjaman->loan_status_st}).");
+        }
+
+        $inTransitSummary = $this->getInTransitReturnSummary($pinjaman, false);
+        $remainingInTransitByBarang = $inTransitSummary['qty_by_barang'];
+
+        $items = [];
+        foreach ($pinjaman->details->sortBy('transfer_dtl_id') as $dtl) {
+            $bId = (int) $dtl->barang_id;
+            $qtyPinjam = $dtl->qty_terima !== null ? (float) $dtl->qty_terima : (float) $dtl->qty_transfer;
+            $qtyDikembalikan = (float) ($dtl->qty_dikembalikan ?? 0);
+            $sisaSebelumTransit = max(0, round($qtyPinjam - $qtyDikembalikan, 4));
+            $remTransit = $remainingInTransitByBarang[$bId] ?? 0.0;
+            $qtyInTransit = min($sisaSebelumTransit, $remTransit);
+            $remainingInTransitByBarang[$bId] = max(0, round($remTransit - $qtyInTransit, 4));
+            $sisaQty = max(0, round($sisaSebelumTransit - $qtyInTransit, 4));
+
+            $items[] = [
+                'transfer_dtl_id'  => $dtl->transfer_dtl_id,
+                'barang_id'        => $dtl->barang_id,
+                'barang_cd'        => $dtl->barang?->barang_cd ?? '-',
+                'barang_nm'        => $dtl->barang?->barang_nm ?? '-',
+                'satuan_nm'        => $dtl->barang?->satuanDasar?->satuan_nm ?? 'Unit',
+                'batch_no'         => $dtl->batch_no,
+                'grade_cd'         => $dtl->grade_cd,
+                'qty_pinjam'       => $qtyPinjam,
+                'qty_dikembalikan' => $qtyDikembalikan,
+                'qty_in_transit'   => $qtyInTransit,
+                'sisa_qty'         => $sisaQty,
+                'harga_satuan'     => (float) $dtl->harga_satuan,
+                'sisa_nilai'       => round($sisaQty * (float) $dtl->harga_satuan, 4),
+            ];
+        }
+
+        $sisaNilaiPinjaman = max(0, round(
+            (float) $pinjaman->total_nilai_pinjaman
+            - (float) $pinjaman->total_nilai_dikembalikan
+            - $inTransitSummary['total_nilai'],
+            4
+        ));
+        $availableBatches = $this->getAvailableStockBatches((int) $pinjaman->gudang_tujuan_id);
+
+        return [
+            'pinjaman' => [
+                'transfer_id'              => $pinjaman->transfer_id,
+                'transfer_no'              => $pinjaman->transfer_no,
+                'transfer_tgl'             => $pinjaman->transfer_tgl?->format('Y-m-d'),
+                'loan_status_st'           => $pinjaman->loan_status_st,
+                'gudang_asal_id'           => $pinjaman->gudang_asal_id,
+                'gudang_asal_nm'           => $pinjaman->gudangAsal?->gudang_nm ?? '-',
+                'entity_asal'              => $this->resolveEntityCode($pinjaman->gudangAsal),
+                'gudang_tujuan_id'         => $pinjaman->gudang_tujuan_id,
+                'gudang_tujuan_nm'         => $pinjaman->gudangTujuan?->gudang_nm ?? '-',
+                'entity_tujuan'            => $this->resolveEntityCode($pinjaman->gudangTujuan),
+                'total_nilai_pinjaman'     => (float) $pinjaman->total_nilai_pinjaman,
+                'total_nilai_dikembalikan' => (float) $pinjaman->total_nilai_dikembalikan,
+                'nilai_in_transit'         => $inTransitSummary['total_nilai'],
+                'sisa_nilai_pinjaman'      => $sisaNilaiPinjaman,
+            ],
+            'items'             => $items,
+            'available_batches' => $availableBatches,
+        ];
+    }
+
+    /**
+     * Proses pengiriman pengembalian barang pinjaman lintas entitas (Tahap 1: IN_TRANSIT)
+     */
+    public function storeLoanReturn(int $pinjamanId, array $data, User $user): DatTransferHdr
+    {
+        return DB::transaction(function () use ($pinjamanId, $data, $user) {
+            $pinjaman = DatTransferHdr::with(['details.barang.jenisBarang', 'gudangAsal', 'gudangTujuan'])
+                ->where('deleted_st', false)
+                ->lockForUpdate()
+                ->findOrFail($pinjamanId);
+
+            if ($pinjaman->tipe_transfer !== 'PINJAMAN') {
+                throw new Exception("Dokumen '{$pinjaman->transfer_no}' bukan dokumen pinjaman lintas entitas.");
+            }
+
+            if (!in_array($pinjaman->loan_status_st, ['DIPINJAMKAN', 'DIKEMBALIKAN_SEBAGIAN'], true)) {
+                throw new Exception("Pinjaman '{$pinjaman->transfer_no}' tidak berstatus dapat dikembalikan (status saat ini: {$pinjaman->loan_status_st}).");
+            }
+
+            if (!$user->isSuperAdmin() && !$user->canAccessGudang((int) $pinjaman->gudang_tujuan_id)) {
+                throw new Exception("Anda tidak memiliki hak akses ke gudang peminjam ({$pinjaman->gudangTujuan?->gudang_nm}) untuk melakukan pengembalian.");
+            }
+
+            $returnMode = strtoupper(trim((string) ($data['return_mode'] ?? 'SAME_ITEM')));
+            if (!in_array($returnMode, ['SAME_ITEM', 'DIFF_ITEM'], true)) {
+                throw new Exception("Mode pengembalian '{$returnMode}' tidak valid. Gunakan SAME_ITEM atau DIFF_ITEM.");
+            }
+
+            $items = $data['items'] ?? [];
+            if (empty($items)) {
+                throw new Exception("Minimal harus ada 1 barang yang dikembalikan.");
+            }
+
+            $inTransitSummary = $this->getInTransitReturnSummary($pinjaman, true);
+            $inTransitQtyByBarang = $inTransitSummary['qty_by_barang'];
+
+            $gudangPeminjam = $pinjaman->gudangTujuan;
+            $gudangPemilik = $pinjaman->gudangAsal;
+            $gudangPeminjamId = (int) $pinjaman->gudang_tujuan_id;
+            $gudangPemilikId = (int) $pinjaman->gudang_asal_id;
+
+            $returnTgl = !empty($data['transfer_tgl']) ? $data['transfer_tgl'] : date('Y-m-d');
+            do {
+                $returnNo = $this->codeGenerator->generateTransferNo($returnTgl, null, $gudangPeminjam);
+                $exists = DatTransferHdr::where('transfer_no', $returnNo)->lockForUpdate()->exists();
+            } while ($exists);
+
+            $returnHeader = DatTransferHdr::create([
+                'transfer_no'              => $returnNo,
+                'transfer_tgl'             => $returnTgl,
+                'gudang_asal_id'           => $gudangPeminjamId,
+                'gudang_tujuan_id'         => $gudangPemilikId,
+                'no_surat_jalan'           => !empty($data['no_surat_jalan']) ? trim((string) $data['no_surat_jalan']) : null,
+                'no_segel'                 => !empty($data['no_segel']) ? trim((string) $data['no_segel']) : null,
+                'sopir_nama'               => !empty($data['sopir_nama']) ? trim((string) $data['sopir_nama']) : null,
+                'nopol_kendaraan'          => !empty($data['nopol_kendaraan']) ? trim((string) $data['nopol_kendaraan']) : null,
+                'catatan_txt'              => !empty($data['catatan_txt']) ? trim((string) $data['catatan_txt']) : "Pengembalian pinjaman {$pinjaman->transfer_no} ({$returnMode})",
+                'status_st'                => 'IN_TRANSIT',
+                'tipe_transfer'            => 'PENGEMBALIAN',
+                'loan_status_st'           => 'NONE',
+                'ref_transfer_id'          => $pinjaman->transfer_id,
+                'return_mode'              => $returnMode,
+                'total_qty'                => 0,
+                'total_nilai'              => 0,
+                'total_nilai_pinjaman'     => 0,
+                'total_nilai_dikembalikan' => 0,
+                'created_by'               => $user->name ?? 'SYSTEM',
+                'updated_by'               => $user->name ?? 'SYSTEM',
+            ]);
+
+            $totalQty = 0.0;
+            $totalNilai = 0.0;
+            $processedKeys = [];
+
+            foreach ($items as $item) {
+                $barangId = (int) ($item['barang_id'] ?? 0);
+                $batchNo = trim((string) ($item['batch_no'] ?? ''));
+                $qtyReturn = round((float) ($item['qty_return'] ?? ($item['qty_transfer'] ?? 0)), 4);
+
+                if ($qtyReturn <= 0) {
+                    continue;
+                }
+
+                if ($barangId <= 0 || $batchNo === '') {
+                    throw new Exception("Barang dan nomor batch wajib dipilih untuk setiap item pengembalian.");
+                }
+
+                $gradeCdInput = !empty($item['grade_cd']) ? strtoupper(trim((string) $item['grade_cd'])) : null;
+                if ($gradeCdInput !== null && in_array($gradeCdInput, ['NON_GRADE', 'NON GRADE'], true)) {
+                    $gradeCdInput = 'NON-GRADE';
+                }
+
+                $stokQuery = DatStokBatch::where('gudang_id', $gudangPeminjamId)
+                    ->where('barang_id', $barangId)
+                    ->where('batch_no', $batchNo)
+                    ->where('deleted_st', false);
+
+                if ($gradeCdInput !== null) {
+                    $gradeCd = $gradeCdInput;
+                    $stokPeminjam = (clone $stokQuery)->where('grade_cd', $gradeCd)->lockForUpdate()->first();
+                } else {
+                    $barang = MstBarang::find($barangId);
+                    $defaultGrade = $barang?->hasGrade() ? 'A' : 'NON-GRADE';
+                    $stokPeminjam = (clone $stokQuery)->where('grade_cd', $defaultGrade)->lockForUpdate()->first();
+                    if (!$stokPeminjam) {
+                        $stokPeminjam = (clone $stokQuery)->orderByDesc('sisa_qty')->lockForUpdate()->first();
+                    }
+                    $gradeCd = $stokPeminjam?->grade_cd ?? $defaultGrade;
+                }
+
+                $compositeKey = "{$barangId}|{$batchNo}|{$gradeCd}";
+                if (isset($processedKeys[$compositeKey])) {
+                    $barang = MstBarang::find($barangId);
+                    $barangNm = $barang ? $barang->barang_nm : "Barang #{$barangId}";
+                    throw new Exception("Duplikasi item pengembalian untuk '{$barangNm}', batch '{$batchNo}', grade '{$gradeCd}'.");
+                }
+                $processedKeys[$compositeKey] = true;
+
+                if (!$stokPeminjam) {
+                    $barang = MstBarang::find($barangId);
+                    $barangNm = $barang ? $barang->barang_nm : "Barang #{$barangId}";
+                    throw new Exception("Batch '{$batchNo}' untuk '{$barangNm}' tidak ditemukan di gudang peminjam ({$gudangPeminjam->gudang_nm}).");
+                }
+
+                $statusBatch = strtoupper((string) ($stokPeminjam->status_batch ?? 'RELEASED'));
+                if ($statusBatch !== 'RELEASED') {
+                    $barang = MstBarang::find($barangId);
+                    $barangNm = $barang ? $barang->barang_nm : "Barang #{$barangId}";
+                    throw new Exception("Batch '{$batchNo}' untuk '{$barangNm}' berstatus '{$statusBatch}' dan tidak dapat dikembalikan.");
+                }
+
+                $sisaQtyPeminjam = (float) $stokPeminjam->sisa_qty;
+                if ($qtyReturn > $sisaQtyPeminjam + 0.0001) {
+                    $barang = MstBarang::find($barangId);
+                    $barangNm = $barang ? $barang->barang_nm : "Barang #{$barangId}";
+                    throw new Exception("Stok batch '{$batchNo}' ({$barangNm}) di {$gudangPeminjam->gudang_nm} tidak mencukupi (Tersedia: {$sisaQtyPeminjam}, Dikembalikan: {$qtyReturn}).");
+                }
+
+                if ($returnMode === 'SAME_ITEM') {
+                    $matchingDtls = $pinjaman->details->where('barang_id', $barangId)->sortBy('transfer_dtl_id');
+                    if ($matchingDtls->isEmpty()) {
+                        $barang = MstBarang::find($barangId);
+                        $barangNm = $barang ? $barang->barang_nm : "Barang #{$barangId}";
+                        throw new Exception("Barang '{$barangNm}' tidak termasuk dalam daftar barang pinjaman '{$pinjaman->transfer_no}' pada mode SAME_ITEM.");
+                    }
+
+                    $sisaSebelumTransit = $matchingDtls->sum(function ($pDtl) {
+                        $qtyPinjam = $pDtl->qty_terima !== null ? (float) $pDtl->qty_terima : (float) $pDtl->qty_transfer;
+                        return max(0, round($qtyPinjam - (float) ($pDtl->qty_dikembalikan ?? 0), 4));
+                    });
+                    $totalSisaBarang = max(0, round($sisaSebelumTransit - ($inTransitQtyByBarang[$barangId] ?? 0.0), 4));
+
+                    if ($qtyReturn > $totalSisaBarang + 0.0001) {
+                        $barang = MstBarang::find($barangId);
+                        $barangNm = $barang ? $barang->barang_nm : "Barang #{$barangId}";
+                        throw new Exception("Kuantitas pengembalian untuk '{$barangNm}' ({$qtyReturn}) melebihi sisa pinjaman yang tersedia ({$totalSisaBarang}).");
+                    }
+
+                    $inTransitQtyByBarang[$barangId] = round(($inTransitQtyByBarang[$barangId] ?? 0.0) + $qtyReturn, 4);
+                }
+
+                $hargaSatuan = (float) $stokPeminjam->harga_satuan;
+                $expiredTgl = $stokPeminjam->expired_tgl;
+                $totalHarga = round($qtyReturn * $hargaSatuan, 4);
+
+                $ketOut = "Pengembalian Pinjaman ({$returnNo}) ke {$gudangPemilik->gudang_nm}";
+                $this->stokService->deductStock(
+                    gudangId: $gudangPeminjamId,
+                    barangId: $barangId,
+                    batchNo: $batchNo,
+                    qty: $qtyReturn,
+                    dokumenNo: $returnNo,
+                    keterangan: $ketOut,
+                    gradeCd: $gradeCd
+                );
+
+                DatTransferDtl::create([
+                    'transfer_id'  => $returnHeader->transfer_id,
+                    'barang_id'    => $barangId,
+                    'batch_no'     => $batchNo,
+                    'grade_cd'     => $gradeCd,
+                    'expired_tgl'  => $expiredTgl,
+                    'qty_transfer' => $qtyReturn,
+                    'qty_terima'   => null,
+                    'qty_selisih'  => 0,
+                    'harga_satuan' => $hargaSatuan,
+                    'total_harga'  => $totalHarga,
+                    'catatan_txt'  => !empty($item['catatan_txt']) ? trim((string) $item['catatan_txt']) : null,
+                    'created_by'   => $user->name ?? 'SYSTEM',
+                    'updated_by'   => $user->name ?? 'SYSTEM',
+                ]);
+
+                $totalQty += $qtyReturn;
+                $totalNilai += $totalHarga;
+            }
+
+            if ($totalQty <= 0) {
+                throw new Exception("Total kuantitas barang yang dikembalikan harus lebih besar dari 0.");
+            }
+
+            if ($returnMode === 'DIFF_ITEM') {
+                $sisaNilaiPinjaman = max(0, round(
+                    (float) $pinjaman->total_nilai_pinjaman
+                    - (float) $pinjaman->total_nilai_dikembalikan
+                    - $inTransitSummary['total_nilai'],
+                    4
+                ));
+                if ($totalNilai > $sisaNilaiPinjaman + 1.0) {
+                    throw new Exception("Total nilai pengembalian (Rp " . number_format($totalNilai, 0, ',', '.') . ") melebihi sisa nilai pinjaman yang tersedia (Rp " . number_format($sisaNilaiPinjaman, 0, ',', '.') . ").");
+                }
+            }
+
+            $returnHeader->update([
+                'total_qty'   => $totalQty,
+                'total_nilai' => $totalNilai,
+            ]);
+
+            return $returnHeader;
+        });
+    }
+
+    /**
+     * Terbitkan jurnal pembalik pengembalian pinjaman lintas entitas:
+     * Dr Persediaan / Cr 1121 (plus akun selisih 6110 jika ada perbedaan valuasi harga).
+     */
+    protected function createLoanReturnJournal(
+        DatTransferHdr $returnHeader,
+        DatTransferHdr $pinjaman,
+        float $nilaiKreditAntarEntitas,
+        User $user
+    ): void {
+        if (!empty($returnHeader->jurnal_id)) {
+            return;
+        }
+
+        $akunBaku = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_PERSEDIAAN', '1150');
+        $akunPenolong = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_PENOLONG', '1153');
+        $akunWip = $this->pengaturanJurnalService->getCoaKode('HPP_WIP_AKUN_WIP', '1151');
+        $akunFg = $this->pengaturanJurnalService->getCoaKode('HPP_FG_AKUN_FG', '1152');
+        $akunAntarEntitas = $this->pengaturanJurnalService->getCoaKode('TRANSFER_AKUN_ANTAR_ENTITAS', '1121');
+        $akunDefisit = $this->pengaturanJurnalService->getCoaKode('ADJUSTMENT_AKUN_SELISIH_DEFISIT', '6110');
+
+        $debetByCoa = [];
+        foreach ($returnHeader->details as $dtl) {
+            $qtyAktif = $dtl->qty_terima !== null ? (float) $dtl->qty_terima : (float) $dtl->qty_transfer;
+            $nilai = round($qtyAktif * (float) $dtl->harga_satuan, 2);
+            if ($nilai <= 0) {
+                continue;
+            }
+            $coaPersediaan = $this->resolveInventoryCoaKode($dtl->barang, $akunBaku, $akunPenolong, $akunWip, $akunFg);
+            $debetByCoa[$coaPersediaan] = round(($debetByCoa[$coaPersediaan] ?? 0) + $nilai, 2);
+        }
+
+        $totalDebetPersediaan = round(array_sum($debetByCoa), 2);
+        $kredit1121 = round($nilaiKreditAntarEntitas, 2);
+        if ($totalDebetPersediaan <= 0 && $kredit1121 <= 0) {
+            return;
+        }
+
+        $entries = [];
+        foreach ($debetByCoa as $kodeCoa => $nominal) {
+            if ($nominal > 0) {
+                $entries[] = [
+                    'kode_akun'  => $kodeCoa,
+                    'debet'      => $nominal,
+                    'kredit'     => 0,
+                    'keterangan' => "Penerimaan Persediaan Pengembalian Pinjaman ({$returnHeader->transfer_no})",
+                ];
+            }
+        }
+
+        if ($kredit1121 > 0) {
+            $entries[] = [
+                'kode_akun'  => $akunAntarEntitas,
+                'debet'      => 0,
+                'kredit'     => $kredit1121,
+                'keterangan' => "Penyelesaian Pinjaman Antar Entitas ({$pinjaman->transfer_no})",
+            ];
+        }
+
+        $selisih = round($totalDebetPersediaan - $kredit1121, 2);
+        if ($selisih > 0) {
+            $entries[] = [
+                'kode_akun'  => $akunDefisit,
+                'debet'      => 0,
+                'kredit'     => $selisih,
+                'keterangan' => "Selisih Valuasi Pengembalian Pinjaman ({$returnHeader->transfer_no})",
+            ];
+        } elseif ($selisih < 0) {
+            $entries[] = [
+                'kode_akun'  => $akunDefisit,
+                'debet'      => abs($selisih),
+                'kredit'     => 0,
+                'keterangan' => "Selisih Valuasi Pengembalian Pinjaman ({$returnHeader->transfer_no})",
+            ];
+        }
+
+        $entityAsal = $this->resolveEntityCode($returnHeader->gudangAsal);
+        $entityTujuan = $this->resolveEntityCode($returnHeader->gudangTujuan);
+        $tglJurnal = $returnHeader->transfer_tgl ? Carbon::parse($returnHeader->transfer_tgl)->format('Y-m-d') : now()->format('Y-m-d');
+        $ketHeader = "Pengembalian Pinjaman Lintas Entitas {$entityAsal} ke {$entityTujuan} ({$returnHeader->transfer_no} <- {$pinjaman->transfer_no})";
+
+        $jurnal = $this->jurnalService->catatJurnal(
+            'TRANSFER_GUDANG',
+            $tglJurnal,
+            $returnHeader->transfer_no,
+            $returnHeader->transfer_id,
+            $ketHeader,
+            $entries,
+            $user
+        );
+
+        $returnHeader->update(['jurnal_id' => $jurnal->jurnal_id]);
     }
 
     /**

@@ -241,10 +241,10 @@ function initTransferLiveFilter() {
     const exportCsvBtn = document.getElementById('transferExportCsvBtn');
 
     const instantFields = form.querySelectorAll(
-        'input[name="start_date"], input[name="end_date"], select[name="gudang_asal_id"], select[name="gudang_tujuan_id"], select[name="status_st"]'
+        'input[name="start_date"], input[name="end_date"], select[name="gudang_asal_id"], select[name="gudang_tujuan_id"], select[name="status_st"], select[name="tipe_transfer"]'
     );
 
-    const FILTER_KEYS = ['search', 'start_date', 'end_date', 'gudang_asal_id', 'gudang_tujuan_id', 'status_st'];
+    const FILTER_KEYS = ['search', 'start_date', 'end_date', 'gudang_asal_id', 'gudang_tujuan_id', 'status_st', 'tipe_transfer'];
     const DEBOUNCE_MS = 350;
 
     let debounceTimer = null;
@@ -505,12 +505,348 @@ function initTransferLiveFilter() {
     });
 }
 
+function formatCurrencyId(num) {
+    const val = Number(num) || 0;
+    return 'Rp ' + val.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+}
+
+function renderStatusStackHtml(statusMeta) {
+    if (!statusMeta) return '';
+    return `
+        <div class="trf-status-stack trf-status-stack--left">
+            <span class="trf-status-pill is-${escapeHtml(statusMeta.status_tone || 'green')}">
+                <span class="trf-dot" aria-hidden="true"></span>
+                <span>${escapeHtml(statusMeta.status_label || '-')}</span>
+            </span>
+            <span class="trf-status-sub is-${escapeHtml(statusMeta.sub_tone || 'green')}">
+                <span class="trf-dot" aria-hidden="true"></span>
+                <span>${escapeHtml(statusMeta.sub_label || '-')}</span>
+            </span>
+        </div>
+    `;
+}
+
+function closeTransferDetailModal() {
+    const modal = document.getElementById('modalDetailTransfer');
+    if (modal) {
+        modal.style.display = 'none';
+    }
+}
+
+async function openTransferDetailModal(transferId, event) {
+    if (event) {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.button === 1) {
+            return;
+        }
+        event.preventDefault();
+    }
+
+    closeAllActionDropdowns();
+
+    const modal = document.getElementById('modalDetailTransfer');
+    if (!modal) return;
+
+    const loadingEl = document.getElementById('detailModalLoading');
+    const errorEl = document.getElementById('detailModalError');
+    const errorTextEl = document.getElementById('detailModalErrorText');
+    const contentEl = document.getElementById('detailModalContent');
+    const fullBtn = document.getElementById('detailModalFullScreenBtn');
+    const pdfBtn = document.getElementById('detailModalPdfBtn');
+    const receiveBtn = document.getElementById('detailModalReceiveBtn');
+    const returnBtn = document.getElementById('detailModalReturnBtn');
+
+    const showUrl = resolveTransferActionUrl('showUrlTemplate', '/gudang/transfer/__ID__', transferId);
+    if (fullBtn) fullBtn.href = showUrl;
+    if (pdfBtn) pdfBtn.classList.add('is-hidden');
+    if (receiveBtn) receiveBtn.classList.add('is-hidden');
+    if (returnBtn) returnBtn.classList.add('is-hidden');
+
+    document.getElementById('detailModalTransferNo').textContent = 'Memuat...';
+    document.getElementById('detailModalStatusBadge').innerHTML = '';
+    document.getElementById('detailModalTypeBadge').innerHTML = '';
+
+    if (loadingEl) loadingEl.classList.remove('is-hidden');
+    if (errorEl) errorEl.classList.add('is-hidden');
+    if (contentEl) contentEl.classList.add('is-hidden');
+
+    modal.style.display = 'flex';
+
+    try {
+        const res = await fetch(showUrl, {
+            method: 'GET',
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        });
+        const json = await res.json();
+        if (!res.ok || json.status !== 'success' || !json.data) {
+            throw new Error(json.message || 'Gagal memuat detail dokumen transfer.');
+        }
+
+        renderTransferDetailModal(json.data);
+        if (loadingEl) loadingEl.classList.add('is-hidden');
+        if (contentEl) contentEl.classList.remove('is-hidden');
+    } catch (err) {
+        if (loadingEl) loadingEl.classList.add('is-hidden');
+        if (errorTextEl) {
+            errorTextEl.textContent = err && err.message ? err.message : 'Gagal memuat detail dokumen transfer.';
+        }
+        if (errorEl) errorEl.classList.remove('is-hidden');
+    }
+}
+
+function renderTransferDetailModal(data) {
+    const hdr = data.header || {};
+    const status = data.status || {};
+    const items = Array.isArray(data.items) ? data.items : [];
+    const loan = data.loan_progress || null;
+    const jurnals = Array.isArray(data.jurnals) ? data.jurnals : [];
+    const audit = data.audit_trail || {};
+    const perms = data.permissions || {};
+
+    document.getElementById('detailModalTransferNo').textContent = hdr.transfer_no || '-';
+    document.getElementById('detailModalStatusBadge').innerHTML = renderStatusStackHtml(status);
+
+    let typeBadgeHtml = '';
+    if (hdr.tipe_transfer === 'PINJAMAN') {
+        typeBadgeHtml = '<span class="transfer-type-badge is-pinjaman">PINJAMAN LINTAS PT</span>';
+    } else if (hdr.tipe_transfer === 'PENGEMBALIAN') {
+        typeBadgeHtml = `<span class="transfer-type-badge is-pengembalian">PENGEMBALIAN (${escapeHtml(hdr.return_mode || '-')})</span>`;
+    }
+    document.getElementById('detailModalTypeBadge').innerHTML = typeBadgeHtml;
+
+    const fullBtn = document.getElementById('detailModalFullScreenBtn');
+    if (fullBtn && hdr.show_url) fullBtn.href = hdr.show_url;
+
+    const pdfBtn = document.getElementById('detailModalPdfBtn');
+    if (pdfBtn) {
+        if (hdr.pdf_url) {
+            pdfBtn.href = hdr.pdf_url;
+            pdfBtn.classList.remove('is-hidden');
+        } else {
+            pdfBtn.classList.add('is-hidden');
+        }
+    }
+
+    // Info Dokumen
+    document.getElementById('detailValTanggal').textContent = hdr.transfer_tgl_long || hdr.transfer_tgl || '-';
+    const asal = hdr.gudang_asal || {};
+    const tujuan = hdr.gudang_tujuan || {};
+    document.getElementById('detailValGudangAsal').textContent = `${asal.gudang_nm || '-'} [${asal.gudang_cd || '-'}]`;
+    document.getElementById('detailValGudangTujuan').textContent = `${tujuan.gudang_nm || '-'} [${tujuan.gudang_cd || '-'}]`;
+
+    const parentRow = document.getElementById('detailRowParentPinjaman');
+    const parentVal = document.getElementById('detailValParentPinjaman');
+    if (hdr.parent_pinjaman && parentRow && parentVal) {
+        parentVal.innerHTML = `<a href="${escapeHtml(hdr.parent_pinjaman.show_url)}" class="transfer-ref-link">${escapeHtml(hdr.parent_pinjaman.transfer_no)}</a>`;
+        parentRow.classList.remove('is-hidden');
+    } else if (parentRow) {
+        parentRow.classList.add('is-hidden');
+    }
+
+    document.getElementById('detailValSuratJalan').textContent = hdr.no_surat_jalan || '-';
+    document.getElementById('detailValNoSegel').textContent = hdr.no_segel || '-';
+    const armadaText = [hdr.sopir_nama, hdr.nopol_kendaraan].filter(v => v && v !== '-').join(' / ');
+    document.getElementById('detailValArmada').textContent = armadaText || '-';
+    document.getElementById('detailValCatatan').textContent = hdr.catatan_txt || '-';
+
+    // Progres Pinjaman
+    const loanSection = document.getElementById('detailModalLoanSection');
+    const colReturnedHead = document.getElementById('detailColReturnedHead');
+    const isPinjaman = hdr.tipe_transfer === 'PINJAMAN';
+    if (isPinjaman && loan && loanSection) {
+        loanSection.classList.remove('is-hidden');
+        document.getElementById('detailLoanStatusBadge').innerHTML = `
+            <span class="trf-status-pill is-${escapeHtml(loan.loan_status_tone || 'amber')}">
+                <span class="trf-dot" aria-hidden="true"></span>
+                <span>${escapeHtml(loan.loan_status_label || '-')}</span>
+            </span>
+        `;
+        document.getElementById('detailLoanTotalNilai').textContent = formatCurrencyId(loan.total_nilai_pinjaman);
+        document.getElementById('detailLoanKembaliNilai').textContent = formatCurrencyId(loan.total_nilai_dikembalikan);
+        document.getElementById('detailLoanSisaNilai').textContent = formatCurrencyId(loan.sisa_nilai_pinjaman);
+        document.getElementById('detailLoanQtyProgress').textContent =
+            `${formatQtyId(loan.total_qty_dikembalikan)} / ${formatQtyId(loan.total_qty_pinjam)}`;
+        if (colReturnedHead) colReturnedHead.classList.remove('is-hidden');
+    } else {
+        if (loanSection) loanSection.classList.add('is-hidden');
+        if (colReturnedHead) colReturnedHead.classList.add('is-hidden');
+    }
+
+    // Tabel Item
+    document.getElementById('detailItemCountLabel').textContent = `${items.length} item`;
+    const itemsBody = document.getElementById('detailModalItemsBody');
+    itemsBody.innerHTML = items.map((item, idx) => {
+        const qtyTerimaText = item.qty_terima !== null ? `${formatQtyId(item.qty_terima)} ${escapeHtml(item.satuan_nm)}` : '-';
+        const selisihText = item.qty_selisih > 0 ? `${formatQtyId(item.qty_selisih)} ${escapeHtml(item.satuan_nm)}` : '0,00';
+        const returnedCell = isPinjaman
+            ? `<td class="cell-right detail-mono">${formatQtyId(item.qty_dikembalikan)} ${escapeHtml(item.satuan_nm)}</td>`
+            : '';
+        const noteHtml = item.catatan_txt ? `<div class="detail-item-sub">Catatan: ${escapeHtml(item.catatan_txt)}</div>` : '';
+
+        return `
+            <tr>
+                <td class="cell-center">${idx + 1}</td>
+                <td>
+                    <strong>${escapeHtml(item.barang_nm)}</strong>
+                    <div class="detail-item-sub detail-mono">${escapeHtml(item.barang_cd)}</div>
+                    ${noteHtml}
+                </td>
+                <td>
+                    <span class="detail-mono">${escapeHtml(item.batch_no)}</span>
+                    <div class="detail-item-sub">Grade: ${escapeHtml(item.grade_cd)}</div>
+                </td>
+                <td class="cell-center">${escapeHtml(item.expired_tgl || '-')}</td>
+                <td class="cell-right detail-mono">${formatQtyId(item.qty_transfer)} ${escapeHtml(item.satuan_nm)}</td>
+                <td class="cell-right detail-mono">${qtyTerimaText}</td>
+                <td class="cell-right detail-mono">${selisihText}</td>
+                ${returnedCell}
+            </tr>
+        `;
+    }).join('') || '<tr><td colspan="8" class="cell-center">Tidak ada item.</td></tr>';
+
+    // Audit Trail
+    const created = audit.created || {};
+    const received = audit.received || {};
+    const voided = audit.voided || {};
+
+    let auditHtml = `
+        <div class="detail-audit-card">
+            <div class="detail-audit-role">Dibuat &amp; Dikirim Oleh</div>
+            <div class="detail-audit-name">${escapeHtml(created.by || 'SYSTEM')}</div>
+            <div class="detail-audit-time">${escapeHtml(created.at || '-')}</div>
+        </div>
+    `;
+
+    if (received.is_completed) {
+        auditHtml += `
+            <div class="detail-audit-card">
+                <div class="detail-audit-role">Diterima &amp; Dikonfirmasi Oleh</div>
+                <div class="detail-audit-name">${escapeHtml(received.by || '-')}</div>
+                <div class="detail-audit-time">${escapeHtml(received.at || '-')}</div>
+                ${received.notes && received.notes !== '-' ? `<div class="detail-audit-note">Catatan: ${escapeHtml(received.notes)}</div>` : ''}
+            </div>
+        `;
+    } else if (!voided.is_void) {
+        auditHtml += `
+            <div class="detail-audit-card is-pending">
+                <div class="detail-audit-role">Penerimaan Gudang Tujuan</div>
+                <div class="detail-audit-name">Menunggu Konfirmasi Terima</div>
+                <div class="detail-audit-time">Status: Dalam Perjalanan</div>
+            </div>
+        `;
+    }
+
+    if (voided.is_void) {
+        auditHtml += `
+            <div class="detail-audit-card is-void">
+                <div class="detail-audit-role">Dibatalkan (VOID) Oleh</div>
+                <div class="detail-audit-name">${escapeHtml(voided.by || '-')}</div>
+                <div class="detail-audit-time">${escapeHtml(voided.at || '-')}</div>
+                ${voided.reason ? `<div class="detail-audit-note">Alasan: ${escapeHtml(voided.reason)}</div>` : ''}
+            </div>
+        `;
+    }
+    document.getElementById('detailModalAuditGrid').innerHTML = auditHtml;
+
+    // Riwayat Pengembalian (jika Pinjaman)
+    const retWrap = document.getElementById('detailModalReturnHistoryWrap');
+    const retBody = document.getElementById('detailModalReturnHistoryBody');
+    const retList = loan && Array.isArray(loan.riwayat_pengembalian) ? loan.riwayat_pengembalian : [];
+    if (isPinjaman && retList.length > 0 && retWrap && retBody) {
+        retWrap.classList.remove('is-hidden');
+        retBody.innerHTML = retList.map(r => `
+            <tr>
+                <td class="detail-mono"><a href="${escapeHtml(r.show_url)}" class="transfer-doc-link">${escapeHtml(r.transfer_no)}</a></td>
+                <td>${escapeHtml(r.transfer_tgl)}</td>
+                <td>${escapeHtml(r.return_mode || '-')}</td>
+                <td class="cell-right detail-mono">${formatQtyId(r.total_qty)}</td>
+                <td class="cell-right detail-mono">${formatCurrencyId(r.total_nilai)}</td>
+                <td class="cell-center">
+                    <span class="trf-status-pill is-${escapeHtml(r.status_tone || 'green')}">
+                        <span class="trf-dot" aria-hidden="true"></span>
+                        <span>${escapeHtml(r.status_label || '-')}</span>
+                    </span>
+                </td>
+            </tr>
+        `).join('');
+    } else if (retWrap) {
+        retWrap.classList.add('is-hidden');
+    }
+
+    // Ringkasan Jurnal
+    const jurnalSection = document.getElementById('detailModalJurnalSection');
+    const jurnalBody = document.getElementById('detailModalJurnalBody');
+    if (jurnals.length > 0 && jurnalSection && jurnalBody) {
+        jurnalSection.classList.remove('is-hidden');
+        jurnalBody.innerHTML = jurnals.map(j => `
+            <tr>
+                <td class="detail-mono"><a href="${escapeHtml(j.show_url)}" class="transfer-doc-link">${escapeHtml(j.jurnal_no)}</a></td>
+                <td>${escapeHtml(j.tgl_jurnal || '-')}</td>
+                <td>${escapeHtml(j.keterangan || '-')}</td>
+                <td class="cell-right detail-mono">${formatCurrencyId(j.total_debet)}</td>
+                <td class="cell-right detail-mono">${formatCurrencyId(j.total_kredit)}</td>
+            </tr>
+        `).join('');
+    } else if (jurnalSection) {
+        jurnalSection.classList.add('is-hidden');
+    }
+
+    // Tombol Aksi Kontekstual Footer
+    const receiveBtn = document.getElementById('detailModalReceiveBtn');
+    if (receiveBtn) {
+        if (perms.can_receive) {
+            const receivePayload = items.map(it => ({
+                transfer_dtl_id: it.transfer_dtl_id,
+                barang_cd: it.barang_cd,
+                barang_nm: it.barang_nm,
+                batch_no: it.batch_no,
+                grade_cd: it.grade_cd,
+                qty_transfer: it.qty_transfer,
+                satuan_nm: it.satuan_nm
+            }));
+            receiveBtn.setAttribute('data-items', JSON.stringify(receivePayload));
+            receiveBtn.onclick = function () {
+                closeTransferDetailModal();
+                openReceiveTransferModal(hdr.transfer_id, hdr.transfer_no, receiveBtn);
+            };
+            receiveBtn.classList.remove('is-hidden');
+        } else {
+            receiveBtn.classList.add('is-hidden');
+        }
+    }
+
+    const returnBtn = document.getElementById('detailModalReturnBtn');
+    if (returnBtn) {
+        if (perms.can_return && typeof openReturnLoanModal === 'function') {
+            returnBtn.onclick = function () {
+                closeTransferDetailModal();
+                openReturnLoanModal(hdr.transfer_id);
+            };
+            returnBtn.classList.remove('is-hidden');
+        } else {
+            returnBtn.classList.add('is-hidden');
+        }
+    }
+}
+
 document.addEventListener('DOMContentLoaded', function () {
     initTransferLiveFilter();
+
+    const detailModal = document.getElementById('modalDetailTransfer');
+    if (detailModal) {
+        detailModal.addEventListener('click', function (e) {
+            if (e.target === detailModal) {
+                closeTransferDetailModal();
+            }
+        });
+    }
 });
 
 document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
+        closeTransferDetailModal();
         closeVoidTransferModal();
         closeReceiveTransferModal();
         closeAllActionDropdowns();

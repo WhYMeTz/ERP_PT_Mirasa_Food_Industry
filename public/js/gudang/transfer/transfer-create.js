@@ -10,6 +10,7 @@ let rowIndexCounter = 0;
 let currentCategoryFilter = 'ALL';
 let currentSearchQuery = '';
 let isTransferFormSubmitting = false;
+let serverIsCrossEntity = false;
 
 // State untuk Modal Picker
 let modalCategoryFilter = 'ALL';
@@ -23,8 +24,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const tujuanSelect = document.getElementById('gudang_tujuan_id');
     if (tujuanSelect) {
-        tujuanSelect.addEventListener('change', updateLiveSummary);
+        tujuanSelect.addEventListener('change', function() {
+            updateCrossEntityState();
+            updateLiveSummary();
+        });
     }
+
+    updateCrossEntityState();
 
     document.querySelectorAll('input[name="is_transit"]').forEach(radio => {
         radio.addEventListener('change', updateLiveSummary);
@@ -411,6 +417,103 @@ function getCategoryShortName(catGroup) {
     }
 }
 
+function getSelectedGudangEntity(selectId) {
+    const el = document.getElementById(selectId);
+    if (!el || !el.value || el.selectedIndex < 0) return '';
+    const opt = el.options[el.selectedIndex];
+    return opt ? String(opt.getAttribute('data-entity') || '').trim().toUpperCase() : '';
+}
+
+function isCrossEntityTransfer() {
+    const entityAsal = getSelectedGudangEntity('gudang_asal_id');
+    const entityTujuan = getSelectedGudangEntity('gudang_tujuan_id');
+    if (entityAsal !== '' && entityTujuan !== '') {
+        return entityAsal !== entityTujuan;
+    }
+    return Boolean(serverIsCrossEntity);
+}
+
+function isBatchLockedForCurrentRoute(batch) {
+    return isCrossEntityTransfer() && Boolean(batch && batch.is_paid === true);
+}
+
+function updateCrossEntityState() {
+    const cross = isCrossEntityTransfer();
+    const banner = document.getElementById('crossEntityBanner');
+    if (banner) {
+        banner.style.display = cross ? 'flex' : 'none';
+    }
+
+    const transitRadios = document.querySelectorAll('input[name="is_transit"][type="radio"]');
+    const transitHidden = document.getElementById('isTransitHiddenFallback');
+    const transitGroup = document.getElementById('transitToggleGroup');
+
+    if (cross) {
+        transitRadios.forEach(radio => {
+            radio.checked = (radio.value === '1');
+            radio.disabled = true;
+        });
+        if (transitHidden) {
+            transitHidden.value = '1';
+            transitHidden.disabled = false;
+        }
+        if (transitGroup) {
+            transitGroup.classList.add('is-locked');
+            transitGroup.title = 'Transfer lintas perusahaan wajib melewati Konfirmasi Terima (In-Transit).';
+        }
+    } else {
+        transitRadios.forEach(radio => {
+            radio.disabled = false;
+        });
+        if (transitHidden) {
+            transitHidden.disabled = true;
+        }
+        if (transitGroup) {
+            transitGroup.classList.remove('is-locked');
+            transitGroup.removeAttribute('title');
+        }
+    }
+
+    updateLiveSummary();
+
+    // Perbarui opsi batch pada baris yang sudah ada agar status terkunci sinkron
+    const rows = document.querySelectorAll('#itemsBody tr');
+    let clearedLocked = false;
+    rows.forEach(row => {
+        const rowId = row.id ? row.id.replace('itemRow_', '') : '';
+        const barangSelect = row.querySelector('.select-barang');
+        const batchSelect = row.querySelector('.select-batch');
+        if (!barangSelect || !batchSelect || !barangSelect.value) return;
+
+        const prevBatch = batchSelect.value;
+        const prevGradeInput = document.getElementById(`gradeCd_${rowId}`);
+        const prevGrade = prevGradeInput ? prevGradeInput.value : '';
+        const prevKey = prevBatch ? getBatchCompositeKey(barangSelect.value, prevBatch, prevGrade) : '';
+
+        onBarangSelected(barangSelect, rowId);
+
+        if (prevBatch) {
+            const matched = Array.from(batchSelect.options).find(opt => {
+                if (prevKey && opt.getAttribute('data-composite-key') === prevKey) return true;
+                return opt.value === prevBatch;
+            });
+            if (matched && !matched.disabled) {
+                matched.selected = true;
+                onBatchSelected(batchSelect, rowId);
+            } else if (matched && matched.disabled) {
+                batchSelect.value = '';
+                if (prevGradeInput) prevGradeInput.value = '';
+                resetRowMetric(rowId);
+                clearedLocked = true;
+            }
+        }
+    });
+
+    if (clearedLocked) {
+        showTransferValidationError('Sebagian batch yang dipilih sudah dibayar dan otomatis dikosongkan karena transfer bersifat lintas perusahaan.');
+    }
+}
+
 /**
  * Handle perubahan Gudang Asal
  */
@@ -424,6 +527,8 @@ function onGudangAsalChange(selectEl) {
 
     if (!gudangId) {
         availableBatches = [];
+        serverIsCrossEntity = false;
+        updateCrossEntityState();
         updateCategoryCounts();
         updateLiveSummary();
         return;
@@ -435,6 +540,7 @@ function onGudangAsalChange(selectEl) {
         tujuanSelect.value = '';
     }
 
+    updateCrossEntityState();
     fetchAvailableBatches(gudangId);
 }
 
@@ -449,17 +555,22 @@ function fetchAvailableBatches(gudangId) {
         ? window.transferConfig.batchesUrl
         : '/gudang/transfer/batches';
     const sep = baseBatchesUrl.includes('?') ? '&' : '?';
+    const tujuanSelect = document.getElementById('gudang_tujuan_id');
+    const tujuanId = tujuanSelect ? String(tujuanSelect.value || '').trim() : '';
+    const tujuanQuery = tujuanId ? `&tujuan_gudang_id=${encodeURIComponent(tujuanId)}` : '';
 
-    fetch(`${baseBatchesUrl}${sep}gudang_id=${encodeURIComponent(gudangId)}`)
+    fetch(`${baseBatchesUrl}${sep}gudang_id=${encodeURIComponent(gudangId)}${tujuanQuery}`)
         .then(res => res.json())
         .then(res => {
             if (res.status === 'success') {
                 clearTransferValidationError();
+                serverIsCrossEntity = Boolean(res.is_cross_entity);
                 availableBatches = (res.data || []).map(b => {
                     b._catGroup = getCategoryGroup(b);
                     return b;
                 });
 
+                updateCrossEntityState();
                 updateCategoryCounts();
 
                 // Tambahkan 1 baris awal jika kosong
@@ -734,6 +845,9 @@ function onBarangSelected(selectEl, rowIdx) {
             const gradeLabel = grade === 'NON-GRADE' ? 'NON-GRADE' : `Grd ${grade}`;
             const isFifo = idx === 0 ? ' [FIFO Terlama]' : '';
             const exp = b.expired_tgl ? ` | Exp: ${formatTglSingkat(b.expired_tgl)}` : '';
+            const isLocked = isBatchLockedForCurrentRoute(b);
+            const lockedSuffix = isLocked ? ' [Sudah Dibayar (Terkunci Lintas PT)]' : '';
+            const disabledAttr = isLocked ? ' disabled' : '';
 
             optionsHtml += `<option value="${escapeHtmlAttr(b.batch_no)}" 
                 data-composite-key="${escapeHtmlAttr(compositeKey)}"
@@ -742,16 +856,17 @@ function onBarangSelected(selectEl, rowIdx) {
                 data-satuan="${escapeHtmlAttr(satuan)}"
                 data-tgl="${escapeHtmlAttr(b.created_at || '')}"
                 data-exp="${escapeHtmlAttr(b.expired_tgl || '')}"
-                data-fifo="${idx === 0 ? '1' : '0'}">
-                ${escapeHtmlAttr(b.batch_no)} &bull; ${escapeHtmlAttr(gradeLabel)} &bull; Sisa: ${sisa} ${escapeHtmlAttr(satuan)}${isFifo}${exp}
+                data-fifo="${idx === 0 ? '1' : '0'}"
+                data-paid="${b.is_paid ? '1' : '0'}"${disabledAttr}>
+                ${escapeHtmlAttr(b.batch_no)} &bull; ${escapeHtmlAttr(gradeLabel)} &bull; Sisa: ${sisa} ${escapeHtmlAttr(satuan)}${isFifo}${exp}${lockedSuffix}
             </option>`;
         });
     }
 
     batchSelect.innerHTML = optionsHtml;
 
-    // Jika hanya ada 1 batch, otomatis pilihkan
-    if (batches.length === 1) {
+    // Jika hanya ada 1 batch dan tidak terkunci, otomatis pilihkan
+    if (batches.length === 1 && !isBatchLockedForCurrentRoute(batches[0])) {
         batchSelect.selectedIndex = 1;
         onBatchSelected(batchSelect, rowIdx);
     } else {
@@ -1029,13 +1144,17 @@ function renderModalBatches() {
         const grade = resolveBatchGrade(b);
         const compositeKey = getBatchCompositeKey(b.barang_id, b.batch_no, grade);
         const exp = b.expired_tgl ? ` | Exp: ${formatTglSingkat(b.expired_tgl)}` : '';
+        const isLocked = isBatchLockedForCurrentRoute(b);
+        const lockedBadge = isLocked
+            ? '<div style="margin-top:3px;"><span class="badge-batch-locked">Sudah Dibayar (Terkunci Lintas PT)</span></div>'
+            : '';
 
         html += `
-            <tr data-composite-key="${escapeHtmlAttr(compositeKey)}" data-batch-no="${escapeHtmlAttr(b.batch_no)}" data-grade="${escapeHtmlAttr(grade)}">
+            <tr data-composite-key="${escapeHtmlAttr(compositeKey)}" data-batch-no="${escapeHtmlAttr(b.batch_no)}" data-grade="${escapeHtmlAttr(grade)}"${isLocked ? ' style="opacity:0.65;background:#f8fafc;"' : ''}>
                 <td style="text-align: center;">
                     <input type="checkbox" class="modal-batch-checkbox" value="${escapeHtmlAttr(compositeKey)}" 
                            data-composite-key="${escapeHtmlAttr(compositeKey)}"
-                           data-idx="${idx}" onchange="onModalCheckboxChange(this, ${idx})">
+                           data-idx="${idx}" onchange="onModalCheckboxChange(this, ${idx})"${isLocked ? ' disabled' : ''}>
                 </td>
                 <td>${getCategoryBadgeHtml(b._catGroup)}</td>
                 <td>
@@ -1045,6 +1164,7 @@ function renderModalBatches() {
                 <td>
                     <div style="font-family: monospace; font-weight: 800; color: #0f172a;">${escapeHtmlAttr(b.batch_no)}</div>
                     <div style="font-size: 0.7rem; color: #64748b;">Grade: <strong>${escapeHtmlAttr(grade)}</strong>${exp}</div>
+                    ${lockedBadge}
                 </td>
                 <td style="text-align: right;">
                     <div style="font-family: monospace; font-weight: 800; color: #047857;">${sisaFormatted}</div>
@@ -1054,9 +1174,9 @@ function renderModalBatches() {
                     <div style="display: flex; gap: 4px; align-items: center; justify-content: flex-end;">
                         <input type="number" step="0.0001" min="0.0001" max="${sisa}" 
                                id="modalQty_${idx}" class="form-control" style="width: 95px; text-align: right; font-weight: 700; font-family: monospace; padding: 0.35rem 0.5rem;" 
-                               placeholder="${sisaFormatted}" oninput="onModalQtyInput(${idx})">
+                               placeholder="${sisaFormatted}" oninput="onModalQtyInput(${idx})"${isLocked ? ' disabled' : ''}>
                         <button type="button" class="btn-max-qty" style="position: static; padding: 4px 6px;" 
-                                onclick="fillModalMaxQty(${idx}, ${sisa})">Max</button>
+                                onclick="fillModalMaxQty(${idx}, ${sisa})"${isLocked ? ' disabled' : ''}>Max</button>
                     </div>
                 </td>
             </tr>
@@ -1099,7 +1219,7 @@ function fillModalMaxQty(idx, max) {
 }
 
 function toggleSelectAllModal(masterCb) {
-    const checkboxes = document.querySelectorAll('#modalBatchesBody .modal-batch-checkbox');
+    const checkboxes = document.querySelectorAll('#modalBatchesBody .modal-batch-checkbox:not(:disabled)');
     checkboxes.forEach(cb => {
         cb.checked = masterCb.checked;
         const row = cb.closest('tr');

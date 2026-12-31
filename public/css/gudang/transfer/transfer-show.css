@@ -193,6 +193,132 @@
     background: #dc2626;
 }
 
+/* 2-Tier Status Stack */
+.trf-status-stack {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.trf-status-stack--left {
+    align-items: flex-start;
+}
+
+.trf-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.25;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #334155;
+    white-space: nowrap;
+}
+
+.trf-status-pill .trf-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: #64748b;
+}
+
+.trf-status-pill.is-amber {
+    background: #fffbeb;
+    border-color: #fde68a;
+    color: #b45309;
+}
+
+.trf-status-pill.is-amber .trf-dot {
+    background: #d97706;
+}
+
+.trf-status-pill.is-blue {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1d4ed8;
+}
+
+.trf-status-pill.is-blue .trf-dot {
+    background: #2563eb;
+}
+
+.trf-status-pill.is-green {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+    color: #15803d;
+}
+
+.trf-status-pill.is-green .trf-dot {
+    background: #16a34a;
+}
+
+.trf-status-pill.is-red {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #b91c1c;
+}
+
+.trf-status-pill.is-red .trf-dot {
+    background: #dc2626;
+}
+
+.trf-status-sub {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    font-weight: 500;
+    line-height: 1.2;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.trf-status-sub .trf-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: #64748b;
+}
+
+.trf-status-sub.is-amber {
+    color: #b45309;
+}
+
+.trf-status-sub.is-amber .trf-dot {
+    background: #d97706;
+}
+
+.trf-status-sub.is-blue {
+    color: #1d4ed8;
+}
+
+.trf-status-sub.is-blue .trf-dot {
+    background: #2563eb;
+}
+
+.trf-status-sub.is-green {
+    color: #15803d;
+}
+
+.trf-status-sub.is-green .trf-dot {
+    background: #16a34a;
+}
+
+.trf-status-sub.is-red {
+    color: #b91c1c;
+}
+
+.trf-status-sub.is-red .trf-dot {
+    background: #dc2626;
+}
+
 /* Flash Banner */
 .transfer-flash-banner {
     border-radius: 10px;
@@ -706,5 +832,145 @@
         border: none !important;
         box-shadow: none !important;
         padding: 0 !important;
+    }
+}
+
+/* Loan Progress Box & Return History on Show Page */
+.doc-loan-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.9rem 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.doc-loan-box-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.doc-loan-title {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0;
+}
+
+.doc-loan-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.doc-return-history {
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid #e2e8f0;
+}
+
+.doc-return-history-title {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0 0 0.75rem 0;
+}
+
+.doc-return-empty {
+    font-size: 0.8125rem;
+    color: #64748b;
+    margin: 0;
+}
+
+@media (max-width: 768px) {
+    .doc-loan-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* Audit Trail & Riwayat Dokumen Card */
+.doc-audit-section {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 1.25rem 1.5rem;
+    margin-top: 1.25rem;
+}
+
+.doc-audit-header {
+    margin-bottom: 0.9rem;
+}
+
+.doc-audit-title {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #0f172a;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.doc-audit-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem;
+}
+
+.doc-audit-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+}
+
+.doc-audit-card.is-pending {
+    background: #fffbeb;
+    border-color: #fde68a;
+}
+
+.doc-audit-card.is-void {
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
+.doc-audit-role {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+    margin-bottom: 0.25rem;
+}
+
+.doc-audit-card.is-void .doc-audit-role {
+    color: #b91c1c;
+}
+
+.doc-audit-name {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.doc-audit-time {
+    font-size: 0.75rem;
+    color: #64748b;
+    font-family: monospace;
+    margin-top: 0.15rem;
+}
+
+.doc-audit-note {
+    font-size: 0.78rem;
+    color: #334155;
+    margin-top: 0.4rem;
+    padding-top: 0.4rem;
+    border-top: 1px dashed #cbd5e1;
+}
+
+@media (max-width: 768px) {
+    .doc-audit-grid {
+        grid-template-columns: 1fr;
     }
 }

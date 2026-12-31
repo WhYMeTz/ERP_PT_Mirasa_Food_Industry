@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Gudang;
 
 use App\Http\Controllers\Controller;
+use App\Models\Akuntansi\DatJurnalHdr;
+use App\Models\Gudang\DatTransferHdr;
 use App\Models\MasterData\MstGudang;
 use App\Services\Common\CodeGeneratorService;
 use App\Services\Gudang\TransferGudangService;
@@ -32,6 +34,7 @@ class TransferGudangController extends Controller
             'gudang_asal_id'   => $request->input('gudang_asal_id'),
             'gudang_tujuan_id' => $request->input('gudang_tujuan_id'),
             'status_st'        => $request->input('status_st'),
+            'tipe_transfer'    => $request->input('tipe_transfer'),
             'start_date'       => $request->input('start_date'),
             'end_date'         => $request->input('end_date'),
         ];
@@ -58,6 +61,7 @@ class TransferGudangController extends Controller
             || !empty($filters['gudang_asal_id'])
             || !empty($filters['gudang_tujuan_id'])
             || !empty($filters['status_st'])
+            || !empty($filters['tipe_transfer'])
             || !empty($filters['start_date'])
             || !empty($filters['end_date']);
 
@@ -94,6 +98,7 @@ class TransferGudangController extends Controller
             'gudang_asal_id'   => $request->input('gudang_asal_id'),
             'gudang_tujuan_id' => $request->input('gudang_tujuan_id'),
             'status_st'        => $request->input('status_st'),
+            'tipe_transfer'    => $request->input('tipe_transfer'),
             'start_date'       => $request->input('start_date'),
             'end_date'         => $request->input('end_date'),
         ];
@@ -270,17 +275,263 @@ class TransferGudangController extends Controller
     }
 
     /**
-     * Tampilkan detail dokumen transfer & surat jalan
+     * Tampilkan detail dokumen transfer & surat jalan (Halaman Penuh atau JSON untuk Popup Modal)
      */
-    public function show(int $id): View
+    public function show(Request $request, int $id): View|JsonResponse
     {
         $transfer = $this->transferService->getById($id);
         $user = Auth::user();
         if ($user && !$user->canAccessGudang((int) $transfer->gudang_asal_id) && !$user->canAccessGudang((int) $transfer->gudang_tujuan_id)) {
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => 'Anda tidak memiliki hak akses ke gudang pada dokumen transfer ini.',
+                ], 403);
+            }
             abort(403, 'Anda tidak memiliki hak akses ke gudang pada dokumen transfer ini.');
         }
 
-        return view('gudang.transfer.show', compact('transfer'));
+        $relatedJurnals = DatJurnalHdr::where('deleted_st', false)
+            ->where(function ($q) use ($transfer) {
+                $q->where('ref_no', $transfer->transfer_no);
+                if (!empty($transfer->jurnal_id)) {
+                    $q->orWhere('jurnal_id', $transfer->jurnal_id);
+                }
+            })
+            ->orderByDesc('jurnal_id')
+            ->get();
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 'success',
+                'data'   => $this->buildTransferDetailPayload($transfer, $relatedJurnals, $user),
+            ]);
+        }
+
+        return view('gudang.transfer.show', compact('transfer', 'relatedJurnals'));
+    }
+
+    /**
+     * Bangun payload JSON terstruktur untuk popup detail transfer & audit trail
+     */
+    protected function buildTransferDetailPayload(DatTransferHdr $transfer, $relatedJurnals, $user): array
+    {
+        $statusMeta = $this->resolveTransferStatusMeta($transfer);
+        $voidAudit = $transfer->void_audit_info;
+
+        $canReceive = $transfer->isInTransit()
+            && (!$user || $user->canAccessGudang((int) $transfer->gudang_tujuan_id));
+
+        $canReturn = $transfer->tipe_transfer === 'PINJAMAN'
+            && in_array($transfer->loan_status_st, ['DIPINJAMKAN', 'DIKEMBALIKAN_SEBAGIAN'], true)
+            && ($user?->isSuperAdmin() || $user?->canAccessGudang((int) $transfer->gudang_tujuan_id));
+
+        $canVoid = ($transfer->isPosted() || $transfer->isInTransit())
+            && ($user?->canVoidTransfer() ?? false);
+
+        $items = $transfer->details->map(function ($dtl) {
+            return [
+                'transfer_dtl_id' => $dtl->transfer_dtl_id,
+                'barang_id'       => $dtl->barang_id,
+                'barang_cd'       => $dtl->barang?->barang_cd ?? '-',
+                'barang_nm'       => $dtl->barang?->barang_nm ?? '-',
+                'batch_no'        => $dtl->batch_no,
+                'grade_cd'        => $dtl->grade_cd ?: 'NON-GRADE',
+                'expired_tgl'     => $dtl->expired_tgl ? $dtl->expired_tgl->format('d/m/Y') : '-',
+                'satuan_nm'       => $dtl->barang?->satuanDasar?->satuan_nm ?? 'Unit',
+                'qty_transfer'    => (float) $dtl->qty_transfer,
+                'qty_terima'      => $dtl->qty_terima !== null ? (float) $dtl->qty_terima : null,
+                'qty_selisih'     => (float) ($dtl->qty_selisih ?? 0),
+                'qty_dikembalikan'=> (float) ($dtl->qty_dikembalikan ?? 0),
+                'harga_satuan'    => (float) $dtl->harga_satuan,
+                'total_harga'     => (float) $dtl->total_harga,
+                'catatan_txt'     => $dtl->catatan_txt,
+            ];
+        })->values();
+
+        $loanProgress = null;
+        if ($transfer->tipe_transfer === 'PINJAMAN') {
+            $totalNilaiPinjam = (float) ($transfer->total_nilai_pinjaman ?? 0);
+            $totalNilaiKembali = (float) ($transfer->total_nilai_dikembalikan ?? 0);
+            $totalQtyKirim = (float) $transfer->details->sum(fn($d) => $d->qty_terima !== null ? (float) $d->qty_terima : (float) $d->qty_transfer);
+            $totalQtyKembali = (float) $transfer->details->sum(fn($d) => (float) ($d->qty_dikembalikan ?? 0));
+
+            $loanTone = match ($transfer->loan_status_st) {
+                'DIKEMBALIKAN_LUNAS'    => 'green',
+                'DIKEMBALIKAN_SEBAGIAN' => 'blue',
+                'NONE'                  => 'amber',
+                default                 => 'amber',
+            };
+            $loanLabel = match ($transfer->loan_status_st) {
+                'DIKEMBALIKAN_LUNAS'    => 'Kembali Lunas',
+                'DIKEMBALIKAN_SEBAGIAN' => 'Kembali Sebagian',
+                'DIPINJAMKAN'           => 'Dipinjamkan',
+                'NONE'                  => $transfer->isInTransit() ? 'Menunggu Konfirmasi Terima' : 'Belum Dipinjamkan',
+                default                 => $transfer->loan_status_st ?: 'Dipinjamkan',
+            };
+
+            $riwayatPengembalian = $transfer->pengembalianList->map(function ($ret) {
+                $retMeta = $this->resolveTransferStatusMeta($ret);
+                return [
+                    'transfer_id'   => $ret->transfer_id,
+                    'transfer_no'   => $ret->transfer_no,
+                    'transfer_tgl'  => $ret->transfer_tgl ? $ret->transfer_tgl->format('d/m/Y') : '-',
+                    'return_mode'   => $ret->return_mode ?? '-',
+                    'gudang_asal'   => $ret->gudangAsal?->gudang_nm ?? '-',
+                    'gudang_tujuan' => $ret->gudangTujuan?->gudang_nm ?? '-',
+                    'total_qty'     => (float) $ret->total_qty,
+                    'total_nilai'   => (float) $ret->total_nilai,
+                    'status_label'  => $retMeta['status_label'],
+                    'status_tone'   => $retMeta['status_tone'],
+                    'show_url'      => route('gudang.transfer.show', $ret->transfer_id),
+                ];
+            })->values();
+
+            $loanProgress = [
+                'loan_status_st'           => $transfer->loan_status_st,
+                'loan_status_label'        => $loanLabel,
+                'loan_status_tone'         => $loanTone,
+                'total_nilai_pinjaman'     => $totalNilaiPinjam,
+                'total_nilai_dikembalikan' => $totalNilaiKembali,
+                'sisa_nilai_pinjaman'      => max(0, $totalNilaiPinjam - $totalNilaiKembali),
+                'total_qty_pinjam'         => $totalQtyKirim,
+                'total_qty_dikembalikan'   => $totalQtyKembali,
+                'riwayat_pengembalian'     => $riwayatPengembalian,
+            ];
+        }
+
+        $jurnals = $relatedJurnals->map(function ($j) {
+            return [
+                'jurnal_id'   => $j->jurnal_id,
+                'jurnal_no'   => $j->jurnal_no,
+                'tgl_jurnal'  => $j->tgl_jurnal ? $j->tgl_jurnal->format('d/m/Y') : '-',
+                'keterangan'  => $j->keterangan ?? '-',
+                'total_debet' => (float) ($j->total_debet ?? 0),
+                'total_kredit'=> (float) ($j->total_kredit ?? 0),
+                'show_url'    => route('keuangan.jurnal.show', $j->jurnal_id),
+            ];
+        })->values();
+
+        return [
+            'header' => [
+                'transfer_id'            => $transfer->transfer_id,
+                'transfer_no'            => $transfer->transfer_no,
+                'transfer_tgl'           => $transfer->transfer_tgl ? $transfer->transfer_tgl->format('d/m/Y') : '-',
+                'transfer_tgl_long'      => $transfer->transfer_tgl ? $transfer->transfer_tgl->locale('id')->isoFormat('dddd, D MMMM Y') : '-',
+                'gudang_asal'            => [
+                    'gudang_id' => $transfer->gudangAsal?->gudang_id,
+                    'gudang_cd' => $transfer->gudangAsal?->gudang_cd ?? '-',
+                    'gudang_nm' => $transfer->gudangAsal?->gudang_nm ?? '-',
+                    'entity_cd' => $transfer->gudangAsal?->entity_cd ?? '-',
+                ],
+                'gudang_tujuan'          => [
+                    'gudang_id' => $transfer->gudangTujuan?->gudang_id,
+                    'gudang_cd' => $transfer->gudangTujuan?->gudang_cd ?? '-',
+                    'gudang_nm' => $transfer->gudangTujuan?->gudang_nm ?? '-',
+                    'entity_cd' => $transfer->gudangTujuan?->entity_cd ?? '-',
+                ],
+                'no_surat_jalan'         => $transfer->no_surat_jalan ?: '-',
+                'no_segel'               => $transfer->no_segel ?: '-',
+                'sopir_nama'             => $transfer->sopir_nama ?: '-',
+                'nopol_kendaraan'        => $transfer->nopol_kendaraan ?: '-',
+                'catatan_txt'            => $transfer->catatan_txt ?: '-',
+                'status_st'              => $transfer->status_st,
+                'tipe_transfer'          => $transfer->tipe_transfer ?? 'INTERNAL',
+                'loan_status_st'         => $transfer->loan_status_st ?? 'NONE',
+                'return_mode'            => $transfer->return_mode,
+                'total_qty'              => (float) $transfer->total_qty,
+                'total_nilai'            => (float) $transfer->total_nilai,
+                'parent_pinjaman'        => $transfer->parentPinjaman ? [
+                    'transfer_id' => $transfer->parentPinjaman->transfer_id,
+                    'transfer_no' => $transfer->parentPinjaman->transfer_no,
+                    'show_url'    => route('gudang.transfer.show', $transfer->parentPinjaman->transfer_id),
+                ] : null,
+                'show_url'               => route('gudang.transfer.show', $transfer->transfer_id),
+                'pdf_url'                => route('gudang.transfer.pdf', $transfer->transfer_id),
+            ],
+            'status'        => $statusMeta,
+            'items'         => $items,
+            'loan_progress' => $loanProgress,
+            'jurnals'       => $jurnals,
+            'audit_trail'   => [
+                'created' => [
+                    'by' => $transfer->creator_name,
+                    'at' => $transfer->created_at ? $transfer->created_at->format('d/m/Y H:i') : '-',
+                ],
+                'received' => [
+                    'is_completed' => !empty($transfer->received_at) || !empty($transfer->received_by),
+                    'by'           => $transfer->receiver_name,
+                    'at'           => $transfer->received_at ? $transfer->received_at->format('d/m/Y H:i') : '-',
+                    'notes'        => $transfer->receive_notes ?: '-',
+                ],
+                'voided' => $voidAudit,
+            ],
+            'permissions'   => [
+                'can_receive' => $canReceive,
+                'can_return'  => $canReturn,
+                'can_void'    => $canVoid,
+            ],
+        ];
+    }
+
+    /**
+     * Resolusi label status 2-tier bahasa Indonesia (selaras dengan status-badge.blade.php)
+     */
+    protected function resolveTransferStatusMeta(DatTransferHdr $row): array
+    {
+        $statusTone = 'green';
+        $statusLabel = 'Diterima';
+        $subTone = 'green';
+        $subLabel = 'Selesai';
+
+        if ($row->isVoid() || $row->status_st === 'VOID') {
+            $statusTone = 'red';
+            $statusLabel = 'Dibatalkan';
+            $subTone = 'red';
+            $subLabel = 'Transaksi Batal';
+        } elseif ($row->isInTransit() || $row->status_st === 'IN_TRANSIT') {
+            $statusTone = 'amber';
+            $statusLabel = 'Dalam Perjalanan';
+            $subTone = 'amber';
+            $subLabel = match ($row->tipe_transfer) {
+                'PINJAMAN'     => 'Menunggu Terima',
+                'PENGEMBALIAN' => 'Pengembalian',
+                default        => 'Menunggu Konfirmasi',
+            };
+        } elseif ($row->tipe_transfer === 'PINJAMAN') {
+            switch ($row->loan_status_st) {
+                case 'DIPINJAMKAN':
+                    $statusTone = 'amber';
+                    $statusLabel = 'Dipinjamkan';
+                    $subTone = 'green';
+                    $subLabel = 'Diterima';
+                    break;
+                case 'DIKEMBALIKAN_SEBAGIAN':
+                    $statusTone = 'blue';
+                    $statusLabel = 'Kembali Sebagian';
+                    $subTone = 'amber';
+                    $subLabel = 'Sisa Pinjaman';
+                    break;
+                case 'DIKEMBALIKAN_LUNAS':
+                    $statusTone = 'green';
+                    $statusLabel = 'Kembali Lunas';
+                    $subTone = 'green';
+                    $subLabel = 'Selesai';
+                    break;
+            }
+        } elseif ($row->tipe_transfer === 'PENGEMBALIAN') {
+            $statusTone = 'green';
+            $statusLabel = 'Diterima';
+            $subTone = 'green';
+            $subLabel = 'Pengembalian Selesai';
+        }
+
+        return [
+            'status_tone'  => $statusTone,
+            'status_label' => $statusLabel,
+            'sub_tone'     => $subTone,
+            'sub_label'    => $subLabel,
+        ];
     }
 
     /**
@@ -341,6 +592,8 @@ class TransferGudangController extends Controller
     {
         $gudangId = (int) $request->input('gudang_id');
         $barangId = $request->input('barang_id') ? (int) $request->input('barang_id') : null;
+        $tujuanGudangId = $request->input('tujuan_gudang_id') ? (int) $request->input('tujuan_gudang_id') : null;
+        $isCrossEntity = $request->boolean('is_cross_entity');
 
         if (!$gudangId) {
             return response()->json(['status' => 'error', 'message' => 'Gudang ID wajib diisi.'], 400);
@@ -351,11 +604,24 @@ class TransferGudangController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Anda tidak memiliki hak akses ke gudang yang dipilih.'], 403);
         }
 
+        if ($tujuanGudangId) {
+            $gudangAsal = MstGudang::find($gudangId);
+            $gudangTujuan = MstGudang::find($tujuanGudangId);
+            if ($gudangAsal && $gudangTujuan) {
+                $entityAsal = strtoupper(trim((string) $gudangAsal->entity_cd));
+                $entityTujuan = strtoupper(trim((string) $gudangTujuan->entity_cd));
+                if ($entityAsal !== '' && $entityTujuan !== '') {
+                    $isCrossEntity = ($entityAsal !== $entityTujuan);
+                }
+            }
+        }
+
         $batches = $this->transferService->getAvailableStockBatches($gudangId, $barangId);
 
         return response()->json([
-            'status' => 'success',
-            'data'   => $batches,
+            'status'          => 'success',
+            'is_cross_entity' => $isCrossEntity,
+            'data'            => $batches,
         ]);
     }
 
@@ -388,7 +654,9 @@ class TransferGudangController extends Controller
                 $user,
                 $request->input('items', [])
             );
-            $msg = "Penerimaan transfer '{$transfer->transfer_no}' berhasil dikonfirmasi. Stok di gudang tujuan telah bertambah.";
+            $msg = $transfer->tipe_transfer === 'PENGEMBALIAN'
+                ? "Penerimaan pengembalian pinjaman '{$transfer->transfer_no}' berhasil dikonfirmasi. Stok di gudang pemilik telah bertambah dan progres pinjaman diperbarui."
+                : "Penerimaan transfer '{$transfer->transfer_no}' berhasil dikonfirmasi. Stok di gudang tujuan telah bertambah.";
 
             if ($request->wantsJson()) {
                 return response()->json([
@@ -412,6 +680,93 @@ class TransferGudangController extends Controller
             return redirect()
                 ->back()
                 ->with('error', 'Gagal mengonfirmasi penerimaan transfer: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * AJAX: Ambil data formulir pengembalian pinjaman lintas entitas
+     */
+    public function returnData(int $id): JsonResponse
+    {
+        try {
+            $data = $this->transferService->getReturnFormData($id);
+            $user = Auth::user();
+            $gudangPeminjamId = (int) ($data['pinjaman']['gudang_tujuan_id'] ?? 0);
+            $gudangPemilikId = (int) ($data['pinjaman']['gudang_asal_id'] ?? 0);
+
+            if ($user && !$user->isSuperAdmin() && !$user->canAccessGudang($gudangPeminjamId) && !$user->canAccessGudang($gudangPemilikId)) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => 'Anda tidak memiliki hak akses ke dokumen pinjaman ini.',
+                ], 403);
+            }
+
+            return response()->json([
+                'status' => 'success',
+                'data'   => $data,
+            ]);
+        } catch (Exception $e) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+    }
+
+    /**
+     * Simpan transaksi pengembalian barang pinjaman lintas entitas
+     */
+    public function storeReturn(Request $request, int $id): RedirectResponse|JsonResponse
+    {
+        $request->validate([
+            'return_mode'          => ['required', 'in:SAME_ITEM,DIFF_ITEM'],
+            'transfer_tgl'         => ['nullable', 'date'],
+            'no_surat_jalan'       => ['nullable', 'string', 'max:100'],
+            'no_segel'             => ['nullable', 'string', 'max:60'],
+            'sopir_nama'           => ['nullable', 'string', 'max:100'],
+            'nopol_kendaraan'      => ['nullable', 'string', 'max:50'],
+            'catatan_txt'          => ['nullable', 'string', 'max:1000'],
+            'items'                => ['required', 'array', 'min:1'],
+            'items.*.barang_id'    => ['required', 'integer', 'exists:mst_barang,barang_id'],
+            'items.*.batch_no'     => ['required', 'string', 'max:100'],
+            'items.*.grade_cd'     => ['nullable', 'string', 'max:20'],
+            'items.*.qty_return'   => ['required', 'numeric', 'min:0.0001'],
+            'items.*.catatan_txt'  => ['nullable', 'string', 'max:255'],
+        ], [
+            'return_mode.required'       => 'Mode pengembalian wajib dipilih.',
+            'return_mode.in'             => 'Mode pengembalian harus SAME_ITEM atau DIFF_ITEM.',
+            'items.required'             => 'Minimal harus ada 1 barang yang dikembalikan.',
+            'items.*.qty_return.min'     => 'Kuantitas pengembalian harus lebih besar dari 0.',
+        ]);
+
+        try {
+            $user = Auth::user();
+            $returnTransfer = $this->transferService->storeLoanReturn($id, $request->all(), $user);
+            $msg = "Pengembalian pinjaman '{$returnTransfer->transfer_no}' berhasil dikirim (IN_TRANSIT). Stok gudang peminjam telah berkurang dan menunggu konfirmasi penerimaan dari gudang pemilik.";
+
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'status'  => 'success',
+                    'message' => $msg,
+                    'data'    => $returnTransfer,
+                ], 201);
+            }
+
+            return redirect()
+                ->route('gudang.transfer.show', $returnTransfer->transfer_id)
+                ->with('success', $msg);
+        } catch (Exception $e) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+
+            return redirect()
+                ->back()
+                ->withInput()
+                ->with('error', 'Gagal memproses pengembalian pinjaman: ' . $e->getMessage());
         }
     }
 

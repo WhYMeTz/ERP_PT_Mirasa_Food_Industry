@@ -308,35 +308,45 @@ Route::middleware('auth')->group(function () {
     // Modul Transaksi Gudang (Inbound, Outbound & Inventory Engine)
     Route::prefix('gudang')->name('gudang.')->group(function () {
         Route::get('po/approval-center/stok-bahan', [\App\Http\Controllers\Gudang\ApprovalStokController::class, 'index'])
-            ->name('po.approval_center.stok_bahan');
+            ->name('po.approval_center.stok_bahan')
+            ->middleware('role:SUPERADMIN,portal_stok_view');
         Route::get('po/approval-center/hasil-produksi', [\App\Http\Controllers\Gudang\ApprovalProduksiController::class, 'index'])
-            ->name('po.approval_center.hasil_produksi');
+            ->name('po.approval_center.hasil_produksi')
+            ->middleware('role:SUPERADMIN,portal_produksi_view');
         Route::get('po/approval-center/hasil-produksi/wip/{id}', [\App\Http\Controllers\Gudang\ApprovalProduksiController::class, 'showWip'])
             ->name('po.approval_center.hasil_produksi_wip_show')
+            ->middleware('role:SUPERADMIN,portal_produksi_view')
             ->whereNumber('id');
         Route::get('po/approval-center/hasil-produksi/fg/{id}', [\App\Http\Controllers\Gudang\ApprovalProduksiController::class, 'showFg'])
             ->name('po.approval_center.hasil_produksi_fg_show')
+            ->middleware('role:SUPERADMIN,portal_produksi_view')
             ->whereNumber('id');
         Route::get('po/approval-center/hpp', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'index'])
-            ->name('po.approval_center.hpp');
+            ->name('po.approval_center.hpp')
+            ->middleware('role:SUPERADMIN,portal_hpp_view');
         Route::get('po/approval-center/hpp/{id}', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'show'])
             ->name('po.approval_center.hpp_show')
+            ->middleware('role:SUPERADMIN,portal_hpp_view')
             ->whereNumber('id');
         Route::get('po/approval-center/hpp/{id}/export-pdf', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'exportPdf'])
             ->name('po.approval_center.hpp_export_pdf')
+            ->middleware('role:SUPERADMIN,portal_hpp_view')
             ->whereNumber('id');
         Route::get('po/approval-center/hpp/fg/{id}', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'showFg'])
             ->name('po.approval_center.hpp_fg_show')
+            ->middleware('role:SUPERADMIN,portal_hpp_view')
             ->whereNumber('id');
         Route::get('po/approval-center/hpp/fg/{id}/export-pdf', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'exportFgPdf'])
             ->name('po.approval_center.hpp_fg_export_pdf')
+            ->middleware('role:SUPERADMIN,portal_hpp_view')
             ->whereNumber('id');
         Route::get('po/approval-center/laporan-penjualan', [\App\Http\Controllers\Penjualan\LaporanPenjualanController::class, 'executiveIndex'])
-            ->name('po.approval_center.laporan_penjualan');
+            ->name('po.approval_center.laporan_penjualan')
+            ->middleware('role:SUPERADMIN,portal_penjualan_view');
         // Laporan Keuangan Portal Pimpinan (hanya lihat), data sama dengan ERP
         Route::controller(\App\Http\Controllers\Gudang\ApprovalRingkasanController::class)
             ->prefix('po/approval-center/ringkasan-eksekutif')
-            ->middleware('role:SUPERADMIN,laporan_keuangan_view,jurnal_view,jurnal_create,coa_view,coa_manage')
+            ->middleware('role:SUPERADMIN,portal_ringkasan_view,laporan_keuangan_view')
             ->group(function () {
                 Route::get('/', 'index')->name('po.approval_center.ringkasan_eksekutif');
                 Route::get('laba-rugi', 'labaRugi')->name('po.approval_center.ringkasan_eksekutif.laba_rugi');
@@ -345,54 +355,73 @@ Route::middleware('auth')->group(function () {
                 Route::get('arus-kas', 'arusKas')->name('po.approval_center.ringkasan_eksekutif.arus_kas');
             });
         Route::get('po/approval-center/retur-penjualan', [\App\Http\Controllers\Penjualan\LaporanPenjualanController::class, 'executiveReturIndex'])
-            ->name('po.approval_center.retur_penjualan');
+            ->name('po.approval_center.retur_penjualan')
+            ->middleware('role:SUPERADMIN,portal_retur_view,portal_retur_review');
         Route::get('po/approval-center/retur-penjualan/{id}', [\App\Http\Controllers\Penjualan\LaporanPenjualanController::class, 'executiveReturShow'])
             ->name('po.approval_center.retur_penjualan_show')
+            ->middleware('role:SUPERADMIN,portal_retur_view,portal_retur_review')
             ->whereNumber('id');
         Route::post('po/approval-center/retur-penjualan/{id}/review', [\App\Http\Controllers\Penjualan\LaporanPenjualanController::class, 'reviewRetur'])
             ->name('po.approval_center.retur_penjualan_review')
+            ->middleware('role:SUPERADMIN,portal_retur_review')
             ->whereNumber('id');
         // PO Penjualan (Sales Order): Verifikasi Khusus Eksekutif / Atasan
         Route::get('po/approval-center/so', [\App\Http\Controllers\Penjualan\ApprovalSoController::class, 'index'])
-            ->name('po.approval_center.so');
+            ->name('po.approval_center.so')
+            ->middleware('role:SUPERADMIN,portal_so_view,portal_so_approve');
         Route::get('po/approval-center/so/{id}', [\App\Http\Controllers\Penjualan\ApprovalSoController::class, 'show'])
             ->name('po.approval_center.so_show')
+            ->middleware('role:SUPERADMIN,portal_so_view,portal_so_approve')
             ->whereNumber('id');
         Route::post('po/approval-center/so/{id}/approve', [\App\Http\Controllers\Penjualan\ApprovalSoController::class, 'approve'])
             ->name('po.approval_center.so_approve')
+            ->middleware('role:SUPERADMIN,portal_so_approve')
             ->whereNumber('id');
         Route::post('po/approval-center/so/{id}/revision', [\App\Http\Controllers\Penjualan\ApprovalSoController::class, 'revision'])
             ->name('po.approval_center.so_revision')
+            ->middleware('role:SUPERADMIN,portal_so_approve')
             ->whereNumber('id');
         Route::post('po/approval-center/so/{id}/reject', [\App\Http\Controllers\Penjualan\ApprovalSoController::class, 'reject'])
             ->name('po.approval_center.so_reject')
+            ->middleware('role:SUPERADMIN,portal_so_approve')
             ->whereNumber('id');
         Route::get('po/approval-center/so/{id}/export-pdf', [\App\Http\Controllers\Penjualan\SoPdfController::class, 'exportPdf'])
             ->name('po.approval_center.so_export_pdf')
+            ->middleware('role:SUPERADMIN,portal_so_view,portal_so_approve')
             ->whereNumber('id');
         // Purchase Order (PO): Approval Center Khusus Eksekutif / Atasan
         Route::get('po/approval-center', [PoApprovalController::class, 'approvalCenter'])
-            ->name('po.approval_center');
+            ->name('po.approval_center')
+            ->middleware('role:SUPERADMIN,portal_po_view,portal_po_approve,po_approve');
         Route::get('po/approval-center/selisih-produksi-gudang', [PoApprovalController::class, 'selisihProduksiPage'])
-            ->name('po.approval_center.selisih_produksi_page');
+            ->name('po.approval_center.selisih_produksi_page')
+            ->middleware('role:SUPERADMIN,portal_selisih_view,portal_selisih_review');
         Route::get('po/approval-center/selisih-produksi', [PoApprovalController::class, 'selisihProduksi'])
-            ->name('po.approval_center.selisih_produksi');
+            ->name('po.approval_center.selisih_produksi')
+            ->middleware('role:SUPERADMIN,portal_selisih_view,portal_selisih_review');
         Route::post('po/approval-center/selisih-produksi/{outputId}/tandai-ditinjau', [PoApprovalController::class, 'tandaiSelisihDitinjau'])
             ->name('po.approval_center.selisih_produksi_review')
+            ->middleware('role:SUPERADMIN,portal_selisih_review')
             ->whereNumber('outputId');
         Route::post('po/approval-center/selisih-packaging/{packId}/tandai-ditinjau', [PoApprovalController::class, 'tandaiSelisihPackagingDitinjau'])
             ->name('po.approval_center.selisih_packaging_review')
+            ->middleware('role:SUPERADMIN,portal_selisih_review')
             ->whereNumber('packId');
         Route::get('po/approval-center/hutang', [\App\Http\Controllers\Gudang\ApprovalHutangController::class, 'index'])
-            ->name('po.approval_center.hutang');
+            ->name('po.approval_center.hutang')
+            ->middleware('role:SUPERADMIN,portal_hutang_view');
         Route::get('po/approval-center/hutang-bayar', [\App\Http\Controllers\Gudang\ApprovalBayarController::class, 'index'])
-            ->name('po.approval_center.hutang_bayar');
+            ->name('po.approval_center.hutang_bayar')
+            ->middleware('role:SUPERADMIN,portal_bayar_view,portal_bayar_approve');
         Route::post('po/approval-center/hutang-bayar/{id}/setujui', [\App\Http\Controllers\Gudang\ApprovalBayarController::class, 'setujui'])
-            ->name('po.approval_center.hutang_bayar.setujui');
+            ->name('po.approval_center.hutang_bayar.setujui')
+            ->middleware('role:SUPERADMIN,portal_bayar_approve');
         Route::post('po/approval-center/hutang-bayar/{id}/tolak', [\App\Http\Controllers\Gudang\ApprovalBayarController::class, 'tolak'])
-            ->name('po.approval_center.hutang_bayar.tolak');
+            ->name('po.approval_center.hutang_bayar.tolak')
+            ->middleware('role:SUPERADMIN,portal_bayar_approve');
         Route::get('po/approval-center/piutang', [\App\Http\Controllers\Gudang\ApprovalPiutangController::class, 'index'])
-            ->name('po.approval_center.piutang');
+            ->name('po.approval_center.piutang')
+            ->middleware('role:SUPERADMIN,portal_piutang_view');
 
         // Purchase Order (PO): Create & Manage (Berdasarkan izin 'po_create')
         Route::post('po/{id}/cancel', [PoController::class, 'cancel'])

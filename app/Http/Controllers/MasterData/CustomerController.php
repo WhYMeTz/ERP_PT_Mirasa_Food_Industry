@@ -34,6 +34,24 @@ class CustomerController extends Controller
         $klasifikasiOptions = \App\Models\MasterData\MstCustomer::getKlasifikasiOptions();
         $fakturLayoutOptions = \App\Models\MasterData\MstCustomer::getFakturLayoutOptions();
 
+        $wilayahCount = \App\Models\MasterData\MstCustomer::where('deleted_st', false)
+            ->where('active_st', true)
+            ->whereNotNull('wilayah')
+            ->whereRaw("TRIM(wilayah) <> ''")
+            ->selectRaw('COUNT(DISTINCT UPPER(TRIM(wilayah))) as cnt')
+            ->value('cnt') ?? 0;
+
+        $customerStats = [
+            'total'        => (int) ($klasifikasiCounts['ALL'] ?? 0),
+            'corporate'    => (int) (($klasifikasiCounts[\App\Models\MasterData\MstCustomer::KLASIFIKASI_IFM] ?? 0)
+                                + ($klasifikasiCounts[\App\Models\MasterData\MstCustomer::KLASIFIKASI_MIDI_ALFA] ?? 0)
+                                + ($klasifikasiCounts[\App\Models\MasterData\MstCustomer::KLASIFIKASI_IDM] ?? 0)),
+            'retail_sales' => (int) (($klasifikasiCounts[\App\Models\MasterData\MstCustomer::KLASIFIKASI_SALES] ?? 0)
+                                + ($klasifikasiCounts[\App\Models\MasterData\MstCustomer::KLASIFIKASI_TOKO_MITRA] ?? 0)
+                                + ($klasifikasiCounts[\App\Models\MasterData\MstCustomer::KLASIFIKASI_UMUM] ?? 0)),
+            'wilayah'      => (int) $wilayahCount,
+        ];
+
         if ($request->wantsJson()) {
             return response()->json([
                 'status'  => 'success',
@@ -51,7 +69,8 @@ class CustomerController extends Controller
             'nextCustomerCode',
             'klasifikasiCounts',
             'klasifikasiOptions',
-            'fakturLayoutOptions'
+            'fakturLayoutOptions',
+            'customerStats'
         ));
     }
 

@@ -3,25 +3,97 @@
 @section('title', 'Master Data Customer - ERP PT Mirasa')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/master/barang/barang-index.css') }}?v={{ file_exists(public_path('css/master/barang/barang-index.css')) ? filemtime(public_path('css/master/barang/barang-index.css')) : time() }}">
     <link rel="stylesheet" href="{{ asset('css/master/customer/customer-index.css') }}?v={{ filemtime(public_path('css/master/customer/customer-index.css')) }}">
 @endpush
 
 @section('content')
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
-    <div>
-        <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a;">Master Data Customer</h1>
-        <p style="color: #64748b; font-size: 0.875rem; margin-top: 0.25rem;">Kelola data klien B2B, mitra pembeli seperti PT Indofood, dan jaringan distributor.</p>
+<div class="brg-page-wrapper">
+    {{-- 1. TOP HEADER (OBSIDIAN SLATE STANDARD) --}}
+    <div class="brg-top-header">
+        <div>
+            <div class="brg-header-kicker">Master &amp; Sistem</div>
+            <h1 class="brg-header-title">Master Data Customer</h1>
+            <p class="brg-header-subtitle">Kelola data klien B2B, mitra pembeli modern trade, sales, dan jaringan toko.</p>
+        </div>
+        <div class="brg-header-actions">
+            @include('master_data.customer.partials.import-export')
+            @if (Auth::user()?->canCreateMasterCustomer())
+                <button type="button" onclick="openModal('modalTambahCustomer')" class="cust-btn-pill-dark">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+                    <span>Tambah Customer Baru</span>
+                </button>
+            @endif
+        </div>
     </div>
-    <div style="display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem;">
-        @include('master_data.customer.partials.import-export')
-        @if (Auth::user()?->canCreateMasterCustomer())
-            <button type="button" onclick="openModal('modalTambahCustomer')" class="cust-btn-pill-dark">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-                <span>Tambah Customer Baru</span>
-            </button>
-        @endif
+
+    {{-- 2. KPI SUMMARY CARDS (4 KOLOM MONOKROMATIK) --}}
+    <div class="brg-metrics-grid">
+        <div class="brg-metric-card">
+            <div class="brg-metric-top">
+                <div class="brg-metric-header-left">
+                    <span class="brg-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                    </span>
+                    <span class="brg-metric-label">Total Customer Aktif</span>
+                </div>
+                <span class="brg-metric-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="brg-metric-value">{{ number_format($customerStats['total'] ?? $customers->total(), 0, ',', '.') }}</div>
+            <div class="brg-metric-footer">Seluruh mitra pembeli terdaftar</div>
+        </div>
+
+        <div class="brg-metric-card">
+            <div class="brg-metric-top">
+                <div class="brg-metric-header-left">
+                    <span class="brg-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                        </svg>
+                    </span>
+                    <span class="brg-metric-label">Corporate &amp; Modern Trade</span>
+                </div>
+                <span class="brg-metric-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="brg-metric-value">{{ number_format($customerStats['corporate'] ?? 0, 0, ',', '.') }}</div>
+            <div class="brg-metric-footer">IFM (Indofood), Midi/Alfa, dan IDM</div>
+        </div>
+
+        <div class="brg-metric-card">
+            <div class="brg-metric-top">
+                <div class="brg-metric-header-left">
+                    <span class="brg-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+                        </svg>
+                    </span>
+                    <span class="brg-metric-label">Sales, Toko &amp; Umum</span>
+                </div>
+                <span class="brg-metric-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="brg-metric-value">{{ number_format($customerStats['retail_sales'] ?? 0, 0, ',', '.') }}</div>
+            <div class="brg-metric-footer">Jaringan sales, toko mitra, dan umum</div>
+        </div>
+
+        <div class="brg-metric-card">
+            <div class="brg-metric-top">
+                <div class="brg-metric-header-left">
+                    <span class="brg-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                    </span>
+                    <span class="brg-metric-label">Cakupan Wilayah</span>
+                </div>
+                <span class="brg-metric-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="brg-metric-value">{{ number_format($customerStats['wilayah'] ?? 0, 0, ',', '.') }}</div>
+            <div class="brg-metric-footer">Kota / rute pengiriman aktif</div>
+        </div>
     </div>
-</div>
 
 @php
     $curKlasifikasi = strtoupper(trim((string) ($klasifikasi ?? '')));
@@ -30,36 +102,8 @@
 
 <div class="card">
     <div class="cust-control-bar">
-        {{-- Pill Filter Kategori Customer (Standar PO Pembelian) --}}
-        <div class="cust-tabs-row">
-            <div class="cust-switcher-pills" id="custKlasifikasiPillsBar">
-                <button type="button"
-                        data-klasifikasi=""
-                        onclick="switchCustomerKlasifikasi('')"
-                        class="cust-switcher-tab {{ $curKlasifikasi === '' ? 'active' : '' }}">
-                    <span>Semua</span>
-                    <span class="cust-tab-badge">{{ number_format($klasifikasiCounts['ALL'] ?? 0, 0, ',', '.') }}</span>
-                </button>
-                @foreach($klasifikasiOptions ?? [] as $katKey => $katLabel)
-                    <button type="button"
-                            data-klasifikasi="{{ $katKey }}"
-                            onclick="switchCustomerKlasifikasi('{{ $katKey }}')"
-                            class="cust-switcher-tab {{ $curKlasifikasi === $katKey ? 'active' : '' }}">
-                        <span>{{ $katLabel }}</span>
-                        <span class="cust-tab-badge">{{ number_format($klasifikasiCounts[$katKey] ?? 0, 0, ',', '.') }}</span>
-                    </button>
-                @endforeach
-            </div>
-
-            <span id="custTotalCountBadge" style="color: #64748b; font-size: 0.8125rem; margin-left: auto;">
-                Total Data: <strong style="color: #0f172a;">{{ $customers->total() }}</strong> customer
-            </span>
-        </div>
-
-        {{-- Filter Bar Lengkap: Pencarian + Filter Layout Faktur + Reset --}}
+        {{-- Filter Bar 1 Baris: Pencarian + Dropdown Kategori Customer + Dropdown Layout Faktur + Reset --}}
         <form action="{{ route('master.customer.index') }}" method="GET" id="custFilterForm" class="cust-filter-form">
-            <input type="hidden" id="custKlasifikasiInput" name="klasifikasi" value="{{ $curKlasifikasi }}">
-
             <div class="cust-search-wrapper">
                 <span class="cust-search-icon">
                     <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -75,6 +119,17 @@
                        class="cust-search-input">
             </div>
 
+            <select name="klasifikasi" id="custKlasifikasiInput" class="cust-select-control" title="Filter berdasarkan Kategori Customer">
+                <option value="" {{ $curKlasifikasi === '' ? 'selected' : '' }}>
+                    Semua Kategori ({{ number_format($klasifikasiCounts['ALL'] ?? 0, 0, ',', '.') }})
+                </option>
+                @foreach($klasifikasiOptions ?? [] as $katKey => $katLabel)
+                    <option value="{{ $katKey }}" {{ $curKlasifikasi === $katKey ? 'selected' : '' }}>
+                        {{ $katLabel }} ({{ number_format($klasifikasiCounts[$katKey] ?? 0, 0, ',', '.') }})
+                    </option>
+                @endforeach
+            </select>
+
             <select name="faktur_layout" id="custFakturLayoutSelect" class="cust-select-control" title="Filter berdasarkan Layout Faktur PDF">
                 <option value="">Semua Layout Faktur</option>
                 @foreach($fakturLayoutOptions ?? [] as $layoutKey => $layoutLabel)
@@ -85,6 +140,10 @@
             </select>
 
             <x-btn-reset :href="route('master.customer.index')" auto-hide />
+
+            <span id="custTotalCountBadge" style="color: #64748b; font-size: 0.8125rem; margin-left: auto; white-space: nowrap;">
+                Total: <strong style="color: #0f172a;">{{ $customers->total() }}</strong> customer
+            </span>
         </form>
     </div>
 
@@ -242,6 +301,7 @@
         </div>
     @endif
     </div>
+</div>
 </div>
 
 {{-- MODALS --}}

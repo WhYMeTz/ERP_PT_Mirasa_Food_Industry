@@ -302,6 +302,7 @@
             </div>
 
             {{-- 5. Primary Action Button (Black Pill with subtle shadow) --}}
+            @if ($user && $user->canPortalPo())
             <div class="macos-action-btn-wrap">
                 <a href="{{ route('gudang.po.approval_center', ['status' => 'PENDING_APPROVAL']) }}" 
                    class="macos-primary-btn" 
@@ -313,17 +314,29 @@
                     @endif
                 </a>
             </div>
+            @endif
 
             {{-- 6. Scrollable Nav Container --}}
             <div class="macos-nav-scroll-area">
-                
+                @php
+                    $canSectionApproval = $user && (
+                        $user->canPortalPo() || $user->canPortalSo() || $user->canPortalHutang() || $user->canPortalBayar() || $user->canPortalPiutang()
+                    );
+                    $canSectionMonitoring = $user && (
+                        $user->canPortalStok() || $user->canPortalProduksi() || $user->canPortalHpp() || $user->canPortalPenjualan()
+                        || $user->canPortalRetur() || $user->canPortalSelisih() || $user->canPortalHutang() || $user->canPortalRingkasan()
+                    );
+                @endphp
+
                 {{-- SECTION 1: PUSAT PERSETUJUAN (APPROVAL HUB) --}}
+                @if ($canSectionApproval)
                 <div class="macos-section-header sidebar-hide-on-collapse">
                     <span>Pusat Persetujuan</span>
                     <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                 </div>
                 <ul class="macos-nav-group">
                     {{-- 1. PO Pembelian --}}
+                    @if ($user->canPortalPo())
                     <li>
                         <a href="{{ route('gudang.po.approval_center') }}" 
                            data-nav="po"
@@ -338,8 +351,10 @@
                             @endif
                         </a>
                     </li>
+                    @endif
 
                     {{-- 2. PO Penjualan --}}
+                    @if ($user->canPortalSo())
                     <li>
                         <a href="{{ route('gudang.po.approval_center.so') }}" 
                            data-nav="so"
@@ -354,8 +369,10 @@
                             @endif
                         </a>
                     </li>
+                    @endif
 
                     {{-- 3. Pengeluaran Kas & Hutang --}}
+                    @if ($user->canPortalHutang())
                     <li>
                         <a href="{{ route('gudang.po.approval_center.hutang') }}" 
                            data-nav="hutang"
@@ -365,14 +382,15 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
                             </svg>
                             <span class="sidebar-hide-on-collapse">Pengeluaran &amp; Hutang</span>
-                                                    @if($jatuhTempoCount > 0)
+                            @if($jatuhTempoCount > 0)
                                 <span class="macos-circle-badge red">{{ $jatuhTempoCount }}</span>
                             @endif
                         </a>
                     </li>
+                    @endif
 
                     {{-- 4. Persetujuan Pembayaran Supplier --}}
-                    @if(\App\Models\Keuangan\DatPengajuanBayarHutang::bolehSetujui(auth()->user()))
+                    @if ($user->canPortalBayar())
                     @php $menungguBayar = \App\Models\Keuangan\DatPengajuanBayarHutang::where('status', 'MENUNGGU')->count(); @endphp
                     <li>
                         <a href="{{ route('gudang.po.approval_center.hutang_bayar') }}"
@@ -391,6 +409,7 @@
                     @endif
 
                     {{-- 5. Monitoring Piutang Usaha (hanya lihat) --}}
+                    @if ($user->canPortalPiutang())
                     <li>
                         <a href="{{ route('gudang.po.approval_center.piutang') }}"
                            data-nav="piutang"
@@ -402,15 +421,19 @@
                             <span class="sidebar-hide-on-collapse">Piutang Usaha</span>
                         </a>
                     </li>
+                    @endif
                 </ul>
+                @endif
 
                 {{-- SECTION 2: MONITORING & AUDIT --}}
+                @if ($canSectionMonitoring)
                 <div class="macos-section-header sidebar-hide-on-collapse">
                     <span>Monitoring &amp; Audit</span>
                     <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                 </div>
                 <ul class="macos-nav-group">
                     {{-- 1. Stok Bahan Gudang --}}
+                    @if ($user->canPortalStok())
                     <li>
                         <a href="{{ route('gudang.po.approval_center.stok_bahan') }}"
                            data-nav="stok_bahan"
@@ -423,8 +446,10 @@
                             @endif
                         </a>
                     </li>
+                    @endif
 
                     {{-- 2. Hasil Produksi (WIP &amp; FG) --}}
+                    @if ($user->canPortalProduksi())
                     <li>
                         <a href="{{ route('gudang.po.approval_center.hasil_produksi') }}"
                            data-nav="hasil_produksi"
@@ -434,8 +459,10 @@
                             <span class="sidebar-hide-on-collapse">Hasil Produksi</span>
                         </a>
                     </li>
+                    @endif
 
                     {{-- 3. Laporan HPP Terpadu (WIP &amp; FG) --}}
+                    @if ($user->canPortalHpp())
                     <li>
                         <a href="{{ route('gudang.po.approval_center.hpp') }}"
                            data-nav="laporan_hpp"
@@ -445,8 +472,10 @@
                             <span class="sidebar-hide-on-collapse">Laporan HPP</span>
                         </a>
                     </li>
+                    @endif
 
                     {{-- 4. Laporan Penjualan (PO, Langsung &amp; BP) --}}
+                    @if ($user->canPortalPenjualan())
                     <li>
                         <a href="{{ route('gudang.po.approval_center.laporan_penjualan') }}"
                            data-nav="laporan_penjualan"
@@ -456,8 +485,10 @@
                             <span class="sidebar-hide-on-collapse">Laporan Penjualan</span>
                         </a>
                     </li>
+                    @endif
 
                     {{-- 5. Retur & Pemusnahan Penjualan --}}
+                    @if ($user->canPortalRetur())
                     <li>
                         <a href="{{ route('gudang.po.approval_center.retur_penjualan') }}"
                            data-nav="retur_penjualan"
@@ -470,8 +501,10 @@
                             @endif
                         </a>
                     </li>
+                    @endif
 
                     {{-- 6. Selisih Serah Terima --}}
+                    @if ($user->canPortalSelisih())
                     <li>
                         <a href="{{ route('gudang.po.approval_center.selisih_produksi_page') }}" 
                            data-nav="selisih_produksi"
@@ -484,8 +517,10 @@
                             @endif
                         </a>
                     </li>
+                    @endif
 
                     {{-- 7. Jatuh Tempo Hutang Dagang --}}
+                    @if ($user->canPortalHutang())
                     <li>
                         <a href="{{ route('gudang.po.approval_center.hutang', ['tab' => 'hutang', 'tempo' => 'lewat']) }}" 
                            data-nav="hutang_jatuh_tempo"
@@ -498,8 +533,10 @@
                             @endif
                         </a>
                     </li>
+                    @endif
 
                     {{-- 8. Ringkasan Eksekutif --}}
+                    @if ($user->canPortalRingkasan())
                     <li>
                         <a href="{{ route('gudang.po.approval_center.ringkasan_eksekutif') }}" 
                            data-nav="summary"
@@ -509,7 +546,9 @@
                             <span class="sidebar-hide-on-collapse">Ringkasan Eksekutif</span>
                         </a>
                     </li>
+                    @endif
                 </ul>
+                @endif
 
             </div>
 

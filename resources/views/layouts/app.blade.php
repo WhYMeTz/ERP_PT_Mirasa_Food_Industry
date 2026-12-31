@@ -591,10 +591,10 @@
                             </a>
                         @endif
 
-                        @if (Auth::user()->canApprovePo())
-                            <a href="{{ route('gudang.po.approval_center') }}"
-                                class="sb-nav-item sb-nav-approval {{ request()->routeIs('gudang.po.approval_center', 'gudang.po.review') ? 'active' : '' }}"
-                                title="Buka Ruang Kerja Eksekutif / Persetujuan PO">
+                        @if (Auth::user()->canAccessPortalAtasan())
+                            <a href="{{ route(Auth::user()->getPortalAtasanEntryRoute()) }}"
+                                class="sb-nav-item sb-nav-approval {{ request()->routeIs('gudang.po.approval_center*', 'gudang.po.review') ? 'active' : '' }}"
+                                title="Buka Ruang Kerja Eksekutif / Portal Pimpinan">
                                 <svg class="sb-nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                         d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
@@ -1212,6 +1212,8 @@
                                                         @endif
                                                     </a>
                                                 </li>
+                                            @endif
+                                            @if (Auth::user()->canAccessKasKeluar())
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('keuangan.kas_keluar.index') }}" class="sb-tree-item {{ request()->routeIs('keuangan.kas_keluar.*') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
@@ -1230,7 +1232,7 @@
                         {{-- Accordion: Akuntansi --}}
                         @if (Auth::user()->canAccessAkuntansi())
                             @php
-                                $akuntansiBadge = Auth::user()->canAccessJurnal() ? $sbCounts['total_pending_jurnal'] : 0;
+                                $akuntansiBadge = Auth::user()->canAccessVerifikasiJurnal() ? $sbCounts['total_pending_jurnal'] : 0;
                                 $isAkuntansiActive = request()->routeIs(
                                     'keuangan.verifikasi_jurnal.*',
                                     'keuangan.jurnal.*',
@@ -1262,7 +1264,7 @@
                                 <div class="sb-acc-panel">
                                     <div class="sb-acc-inner">
                                         <ul class="sb-tree-list">
-                                            @if (Auth::user()->canAccessJurnal())
+                                            @if (Auth::user()->canAccessVerifikasiJurnal())
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('keuangan.verifikasi_jurnal.index') }}" class="sb-tree-item {{ request()->routeIs('keuangan.verifikasi_jurnal.*') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
@@ -1285,7 +1287,7 @@
                                                     </a>
                                                 </li>
                                             @endif
-                                            @if (Auth::user()->canAccessJurnal() || Auth::user()->canAccessCoa() || Auth::user()->canAccessLaporanKeuangan())
+                                            @if (Auth::user()->canAccessBukuBesar())
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('keuangan.buku_besar.index') }}" class="sb-tree-item {{ request()->routeIs('keuangan.buku_besar.*') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
@@ -1325,7 +1327,7 @@
                                                     </a>
                                                 </li>
                                             @endif
-                                            @if (Auth::user()->canAccessLaporanKeuangan())
+                                            @if (Auth::user()->canAccessLaporanRingkasan())
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('keuangan.laporan.index') }}" class="sb-tree-item {{ (request()->routeIs('keuangan.laporan.index') || request()->is('keuangan/laporan')) ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
@@ -1334,6 +1336,8 @@
                                                         <span class="sb-tree-label">Ringkasan Eksekutif</span>
                                                     </a>
                                                 </li>
+                                            @endif
+                                            @if (Auth::user()->canAccessLaporanLabaRugi())
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('keuangan.laporan.laba_rugi') }}" class="sb-tree-item {{ request()->routeIs('keuangan.laporan.laba_rugi') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
@@ -1342,6 +1346,8 @@
                                                         <span class="sb-tree-label">Laporan Laba Rugi</span>
                                                     </a>
                                                 </li>
+                                            @endif
+                                            @if (Auth::user()->canAccessLaporanNeraca())
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('keuangan.laporan.neraca') }}" class="sb-tree-item {{ request()->routeIs('keuangan.laporan.neraca') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
@@ -1350,6 +1356,8 @@
                                                         <span class="sb-tree-label">Neraca Keuangan</span>
                                                     </a>
                                                 </li>
+                                            @endif
+                                            @if (Auth::user()->canAccessLaporanArusKas())
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('keuangan.laporan.arus_kas') }}" class="sb-tree-item {{ request()->routeIs('keuangan.laporan.arus_kas') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
@@ -1359,6 +1367,8 @@
                                                         <span class="sb-tree-label">Laporan Arus Kas</span>
                                                     </a>
                                                 </li>
+                                            @endif
+                                            @if (Auth::user()->canAccessLaporanNeracaSaldo())
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('keuangan.laporan.neraca_saldo') }}" class="sb-tree-item {{ request()->routeIs('keuangan.laporan.neraca_saldo') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
@@ -1717,7 +1727,7 @@
                         </div>
                     </div>
 
-                    @if (Auth::user()->canManageUsers() || Auth::user()->canApprovePo())
+                    @if (Auth::user()->canManageUsers() || Auth::user()->canAccessPortalAtasan())
                         <div class="sb-pm-actions">
                             @if (Auth::user()->canManageUsers())
                                 <a href="{{ route('admin.users.index') }}" class="sb-pm-action-link">
@@ -1728,13 +1738,13 @@
                                     <span>Kelola Akun &amp; Hak Akses</span>
                                 </a>
                             @endif
-                            @if (Auth::user()->canApprovePo())
-                                <a href="{{ route('gudang.po.approval_center') }}" class="sb-pm-action-link is-danger">
+                            @if (Auth::user()->canAccessPortalAtasan())
+                                <a href="{{ route(Auth::user()->getPortalAtasanEntryRoute()) }}" class="sb-pm-action-link is-danger">
                                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                             d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                                     </svg>
-                                    <span>Pusat Persetujuan PO Atasan</span>
+                                    <span>Portal Pimpinan</span>
                                 </a>
                             @endif
                         </div>

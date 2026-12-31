@@ -460,6 +460,13 @@ document.addEventListener('DOMContentLoaded', function () {
         runCustomerFilter();
     };
 
+    if (klasInput) {
+        klasInput.addEventListener('change', function () {
+            clearTimeout(debounceTimer);
+            runCustomerFilter();
+        });
+    }
+
     if (searchInput) {
         searchInput.addEventListener('input', function () {
             clearTimeout(debounceTimer);

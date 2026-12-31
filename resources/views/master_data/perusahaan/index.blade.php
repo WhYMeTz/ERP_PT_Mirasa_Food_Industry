@@ -207,18 +207,12 @@
                             </td>
                             <td>
                                 @php
-                                    $badgeBg = '#f1f5f9';
-                                    $badgeClr = '#334155';
-                                    $badgeBorder = '#e2e8f0';
-                                    if (strcasecmp((string) $item->tipe_gudang_cd, 'Cabang') === 0) {
-                                        $badgeBg = '#fef3c7'; $badgeClr = '#b45309'; $badgeBorder = '#fde68a';
-                                    } elseif (strcasecmp((string) $item->tipe_gudang_cd, 'Pusat') === 0 || empty($item->tipe_gudang_cd)) {
-                                        $badgeBg = '#e0f2fe'; $badgeClr = '#0369a1'; $badgeBorder = '#bae6fd';
-                                    } elseif (strcasecmp((string) $item->tipe_gudang_cd, 'Anak Perusahaan') === 0) {
-                                        $badgeBg = '#f3e8ff'; $badgeClr = '#7e22ce'; $badgeBorder = '#e9d5ff';
-                                    }
+                                    $isPusat = strcasecmp((string) $item->tipe_gudang_cd, 'Pusat') === 0 || empty($item->tipe_gudang_cd);
+                                    $badgeBg = $isPusat ? '#0f172a' : '#f8fafc';
+                                    $badgeClr = $isPusat ? '#ffffff' : '#334155';
+                                    $badgeBorder = $isPusat ? '#0f172a' : '#cbd5e1';
                                 @endphp
-                                <span style="display: inline-flex; align-items: center; background: {{ $badgeBg }}; color: {{ $badgeClr }}; border: 1px solid {{ $badgeBorder }}; font-size: 0.74rem; font-weight: 700; padding: 0.22rem 0.65rem; border-radius: 9999px; white-space: nowrap;">
+                                <span style="display: inline-flex; align-items: center; background: {{ $badgeBg }}; color: {{ $badgeClr }}; border: 1px solid {{ $badgeBorder }}; font-size: 0.725rem; font-weight: 700; padding: 0.2rem 0.65rem; border-radius: 9999px; white-space: nowrap;">
                                     {{ $item->tipe_gudang_cd ?: 'Pusat' }}
                                 </span>
                             </td>
@@ -232,8 +226,8 @@
                                         <span>{{ $item->alamat_txt ?: '-' }}</span>
                                     </div>
                                     @if (!empty($item->telepon))
-                                        <div style="display: flex; align-items: center; gap: 0.4rem; color: #059669; font-weight: 600;">
-                                            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink: 0;" aria-hidden="true">
+                                        <div style="display: flex; align-items: center; gap: 0.4rem; color: #475569; font-weight: 600; font-variant-numeric: tabular-nums;">
+                                            <svg width="13" height="13" fill="none" stroke="#64748b" viewBox="0 0 24 24" style="flex-shrink: 0;" aria-hidden="true">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
                                             </svg>
                                             <span>{{ $item->telepon }}</span>

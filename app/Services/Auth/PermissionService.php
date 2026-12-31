@@ -316,14 +316,23 @@ class PermissionService
                     ],
                 ],
                 'BAYAR_HUTANG' => [
-                    'label'   => 'Bayar Hutang Supplier & Kas Keluar',
-                    'desc'    => 'Mencakup Bayar Hutang Supplier (BKK) dan Kas Keluar Operasional pabrik.',
+                    'label'   => 'Bayar Hutang Supplier',
+                    'desc'    => 'Pengajuan dan pencatatan pembayaran hutang tagihan supplier (BKK).',
                     'actions' => [
                         'view'            => ['key' => 'bayar_hutang_view',            'label' => 'Lihat Bukti Bayar'],
                         'create'          => ['key' => 'bayar_hutang_create',          'label' => 'Input Pembayaran / BKK'],
                         'pengajuan_edit'  => ['key' => 'bayar_hutang_pengajuan_edit',  'label' => 'Edit Pengajuan Menunggu Approval'],
                         'pengajuan_batal' => ['key' => 'bayar_hutang_pengajuan_batal', 'label' => 'Batalkan Pengajuan Menunggu Approval'],
                         'delete'          => ['key' => 'bayar_hutang_void',            'label' => 'Batalkan / Void Pembayaran'],
+                    ],
+                ],
+                'KAS_KELUAR' => [
+                    'label'   => 'Kas Keluar Operasional',
+                    'desc'    => 'Pencatatan pengeluaran kas operasional harian pabrik (biaya umum, utilitas, dan kas kecil).',
+                    'actions' => [
+                        'view'   => ['key' => 'kas_keluar_view',   'label' => 'Lihat Kas Keluar'],
+                        'create' => ['key' => 'kas_keluar_create', 'label' => 'Input Kas Keluar'],
+                        'delete' => ['key' => 'kas_keluar_void',   'label' => 'Batalkan / Void Kas Keluar'],
                     ],
                 ],
             ],
@@ -337,21 +346,35 @@ class PermissionService
             'bg_color'     => '#f8fafc',
             'border_color' => '#cbd5e1',
             'modules'      => [
-                'JURNAL_AKUNTANSI' => [
-                    'label'   => 'Verifikasi Jurnal & Jurnal Umum',
-                    'desc'    => 'Mencakup Verifikasi Jurnal, Jurnal Umum, Buku Besar, dan Pemetaan Jurnal Otomatis.',
+                'VERIFIKASI_JURNAL' => [
+                    'label'   => 'Verifikasi Jurnal',
+                    'desc'    => 'Pemeriksaan, verifikasi, dan posting jurnal otomatis dari transaksi operasional.',
                     'actions' => [
-                        'view'   => ['key' => 'jurnal_view',   'label' => 'Lihat Jurnal Umum & Buku Besar'],
-                        'create' => ['key' => 'jurnal_create', 'label' => 'Verifikasi Jurnal BKK, Input Jurnal Manual & Pemetaan'],
+                        'view'    => ['key' => 'verifikasi_jurnal_view',    'label' => 'Lihat Antrean Verifikasi'],
+                        'approve' => ['key' => 'verifikasi_jurnal_approve', 'label' => 'Verifikasi & Posting Jurnal'],
                     ],
                 ],
-                'COA_LAPORAN' => [
-                    'label'   => 'Daftar Akun (COA) & Laporan Keuangan',
-                    'desc'    => 'Mencakup Daftar Akun (COA), Ringkasan Eksekutif, Laba Rugi, Neraca, Arus Kas, dan Neraca Saldo.',
+                'JURNAL_AKUNTANSI' => [
+                    'label'   => 'Jurnal Umum',
+                    'desc'    => 'Pencatatan jurnal umum manual, koreksi pembukuan, dan pengaturan pemetaan jurnal otomatis.',
                     'actions' => [
-                        'view'    => ['key' => 'coa_view',              'label' => 'Lihat COA'],
-                        'create'  => ['key' => 'coa_manage',            'label' => 'Kelola Akun COA'],
-                        'laporan' => ['key' => 'laporan_keuangan_view', 'label' => 'Buka Laporan Keuangan Resmi'],
+                        'view'   => ['key' => 'jurnal_view',   'label' => 'Lihat Jurnal Umum'],
+                        'create' => ['key' => 'jurnal_create', 'label' => 'Input Jurnal Manual & Pemetaan'],
+                    ],
+                ],
+                'BUKU_BESAR' => [
+                    'label'   => 'Buku Besar',
+                    'desc'    => 'Riwayat mutasi debet/kredit dan saldo berjalan per akun akuntansi (General Ledger).',
+                    'actions' => [
+                        'view' => ['key' => 'buku_besar_view', 'label' => 'Lihat Buku Besar'],
+                    ],
+                ],
+                'COA' => [
+                    'label'   => 'Daftar Akun (COA)',
+                    'desc'    => 'Pengelolaan kode dan struktur bagan akun akuntansi (Chart of Accounts).',
+                    'actions' => [
+                        'view'   => ['key' => 'coa_view',   'label' => 'Lihat Daftar Akun (COA)'],
+                        'create' => ['key' => 'coa_manage', 'label' => 'Kelola Akun COA'],
                     ],
                 ],
                 'KATEGORI_PENGELUARAN' => [
@@ -372,6 +395,41 @@ class PermissionService
                         'create' => ['key' => 'master_kategori_penerimaan_create', 'label' => 'Tambah'],
                         'edit'   => ['key' => 'master_kategori_penerimaan_edit',   'label' => 'Edit'],
                         'delete' => ['key' => 'master_kategori_penerimaan_delete', 'label' => 'Hapus'],
+                    ],
+                ],
+                'LAPORAN_RINGKASAN' => [
+                    'label'   => 'Ringkasan Eksekutif',
+                    'desc'    => 'Ikhtisar kinerja keuangan, grafik tren pendapatan/beban, dan rasio keuangan utama.',
+                    'actions' => [
+                        'view' => ['key' => 'laporan_keuangan_view', 'label' => 'Lihat Ringkasan Eksekutif'],
+                    ],
+                ],
+                'LAPORAN_LABA_RUGI' => [
+                    'label'   => 'Laporan Laba Rugi',
+                    'desc'    => 'Laporan pendapatan, HPP, beban operasional, dan laba bersih periode berjalan.',
+                    'actions' => [
+                        'view' => ['key' => 'laporan_laba_rugi_view', 'label' => 'Lihat Laba Rugi'],
+                    ],
+                ],
+                'LAPORAN_NERACA' => [
+                    'label'   => 'Neraca Keuangan',
+                    'desc'    => 'Laporan posisi keuangan aset, kewajiban (liabilitas), dan ekuitas perusahaan.',
+                    'actions' => [
+                        'view' => ['key' => 'laporan_neraca_view', 'label' => 'Lihat Neraca Keuangan'],
+                    ],
+                ],
+                'LAPORAN_ARUS_KAS' => [
+                    'label'   => 'Laporan Arus Kas',
+                    'desc'    => 'Laporan arus kas masuk dan keluar dari aktivitas operasi, investasi, dan pendanaan.',
+                    'actions' => [
+                        'view' => ['key' => 'laporan_arus_kas_view', 'label' => 'Lihat Laporan Arus Kas'],
+                    ],
+                ],
+                'LAPORAN_NERACA_SALDO' => [
+                    'label'   => 'Neraca Saldo',
+                    'desc'    => 'Rekapitulasi saldo debet dan kredit seluruh akun akuntansi (Trial Balance).',
+                    'actions' => [
+                        'view' => ['key' => 'laporan_neraca_saldo_view', 'label' => 'Lihat Neraca Saldo'],
                     ],
                 ],
             ],
@@ -528,6 +586,106 @@ class PermissionService
                 ],
             ],
         ],
+        'PORTAL_ATASAN' => [
+            'group_key'    => 'PORTAL_ATASAN',
+            'group_title'  => 'Portal Pimpinan (Approval & Monitoring)',
+            'group_desc'   => 'Ruang kerja khusus eksekutif: persetujuan PO/SO/Bayar serta monitoring stok, produksi, HPP, penjualan, retur, selisih, dan ringkasan keuangan.',
+            'badge'        => 'PORTAL PIMPINAN',
+            'badge_color'  => '#0f172a',
+            'bg_color'     => '#f8fafc',
+            'border_color' => '#cbd5e1',
+            'modules'      => [
+                'PORTAL_PO' => [
+                    'label'   => 'PO Pembelian (Approval)',
+                    'desc'    => 'Tinjauan, revisi, persetujuan, dan penolakan dokumen Purchase Order (PO Beli) di Portal Pimpinan.',
+                    'actions' => [
+                        'view'    => ['key' => 'portal_po_view',    'label' => 'Lihat Antrean PO'],
+                        'approve' => ['key' => 'portal_po_approve', 'label' => 'Setujui / Tolak PO'],
+                    ],
+                ],
+                'PORTAL_SO' => [
+                    'label'   => 'PO Penjualan (Approval)',
+                    'desc'    => 'Verifikasi, revisi, persetujuan, dan penolakan Sales Order (SO) di Portal Pimpinan.',
+                    'actions' => [
+                        'view'    => ['key' => 'portal_so_view',    'label' => 'Lihat Antrean SO'],
+                        'approve' => ['key' => 'portal_so_approve', 'label' => 'Setujui / Tolak SO'],
+                    ],
+                ],
+                'PORTAL_BAYAR' => [
+                    'label'   => 'Persetujuan Bayar Supplier',
+                    'desc'    => 'Persetujuan atau penolakan pengajuan pembayaran hutang supplier dari bagian keuangan.',
+                    'actions' => [
+                        'view'    => ['key' => 'portal_bayar_view',    'label' => 'Lihat Pengajuan Bayar'],
+                        'approve' => ['key' => 'portal_bayar_approve', 'label' => 'Setujui / Tolak Bayar'],
+                    ],
+                ],
+                'PORTAL_HUTANG' => [
+                    'label'   => 'Pengeluaran, Hutang & Jatuh Tempo',
+                    'desc'    => 'Monitoring pengeluaran kas, daftar hutang dagang, dan tagihan supplier yang melewati jatuh tempo.',
+                    'actions' => [
+                        'view' => ['key' => 'portal_hutang_view', 'label' => 'Lihat Pengeluaran & Hutang'],
+                    ],
+                ],
+                'PORTAL_PIUTANG' => [
+                    'label'   => 'Monitoring Piutang Usaha',
+                    'desc'    => 'Pantauan piutang customer dan umur tagihan penjualan di Portal Pimpinan.',
+                    'actions' => [
+                        'view' => ['key' => 'portal_piutang_view', 'label' => 'Lihat Piutang Usaha'],
+                    ],
+                ],
+                'PORTAL_STOK' => [
+                    'label'   => 'Stok Bahan Gudang',
+                    'desc'    => 'Monitoring saldo stok bahan baku & penolong serta peringatan stok menipis.',
+                    'actions' => [
+                        'view' => ['key' => 'portal_stok_view', 'label' => 'Lihat Stok Bahan'],
+                    ],
+                ],
+                'PORTAL_PRODUKSI' => [
+                    'label'   => 'Hasil Produksi (WIP & FG)',
+                    'desc'    => 'Monitoring capaian hasil produksi WIP dan pengemasan barang jadi (FG) seluruh lini.',
+                    'actions' => [
+                        'view' => ['key' => 'portal_produksi_view', 'label' => 'Lihat Hasil Produksi'],
+                    ],
+                ],
+                'PORTAL_HPP' => [
+                    'label'   => 'Laporan HPP Terpadu',
+                    'desc'    => 'Audit rekapitulasi Harga Pokok Produksi (WIP & FG) beserta cetak PDF eksekutif.',
+                    'actions' => [
+                        'view' => ['key' => 'portal_hpp_view', 'label' => 'Lihat Laporan HPP'],
+                    ],
+                ],
+                'PORTAL_PENJUALAN' => [
+                    'label'   => 'Laporan Penjualan',
+                    'desc'    => 'Monitoring omzet penjualan PO, penjualan langsung, dan penjualan bahan penolong.',
+                    'actions' => [
+                        'view' => ['key' => 'portal_penjualan_view', 'label' => 'Lihat Laporan Penjualan'],
+                    ],
+                ],
+                'PORTAL_RETUR' => [
+                    'label'   => 'Retur & Pemusnahan Penjualan',
+                    'desc'    => 'Audit dokumen retur customer dan peninjauan berita acara pemusnahan barang retur.',
+                    'actions' => [
+                        'view'   => ['key' => 'portal_retur_view',   'label' => 'Lihat Retur Penjualan'],
+                        'review' => ['key' => 'portal_retur_review', 'label' => 'Tinjau Retur'],
+                    ],
+                ],
+                'PORTAL_SELISIH' => [
+                    'label'   => 'Selisih Serah Terima (WIP & FG)',
+                    'desc'    => 'Audit selisih kuantitas serah terima produksi/packaging dengan gudang dan penandaan tinjauan.',
+                    'actions' => [
+                        'view'   => ['key' => 'portal_selisih_view',   'label' => 'Lihat Selisih Serah Terima'],
+                        'review' => ['key' => 'portal_selisih_review', 'label' => 'Tinjau Selisih'],
+                    ],
+                ],
+                'PORTAL_RINGKASAN' => [
+                    'label'   => 'Ringkasan Eksekutif (Keuangan)',
+                    'desc'    => 'Akses baca laporan keuangan eksekutif (Laba Rugi, Neraca, Neraca Saldo, dan Arus Kas).',
+                    'actions' => [
+                        'view' => ['key' => 'portal_ringkasan_view', 'label' => 'Lihat Ringkasan Eksekutif'],
+                    ],
+                ],
+            ],
+        ],
     ];
 
     /**
@@ -568,6 +726,23 @@ class PermissionService
             'master_perusahaan_view',
             'master_satuan_view',
             'master_jenis_view',
+            'portal_po_view',
+            'portal_po_approve',
+            'portal_so_view',
+            'portal_so_approve',
+            'portal_bayar_view',
+            'portal_bayar_approve',
+            'portal_hutang_view',
+            'portal_piutang_view',
+            'portal_stok_view',
+            'portal_produksi_view',
+            'portal_hpp_view',
+            'portal_penjualan_view',
+            'portal_retur_view',
+            'portal_retur_review',
+            'portal_selisih_view',
+            'portal_selisih_review',
+            'portal_ringkasan_view',
         ],
         'MANAJER' => [
             'po_view',
@@ -592,6 +767,23 @@ class PermissionService
             'master_perusahaan_view',
             'master_satuan_view',
             'master_jenis_view',
+            'portal_po_view',
+            'portal_po_approve',
+            'portal_so_view',
+            'portal_so_approve',
+            'portal_bayar_view',
+            'portal_bayar_approve',
+            'portal_hutang_view',
+            'portal_piutang_view',
+            'portal_stok_view',
+            'portal_produksi_view',
+            'portal_hpp_view',
+            'portal_penjualan_view',
+            'portal_retur_view',
+            'portal_retur_review',
+            'portal_selisih_view',
+            'portal_selisih_review',
+            'portal_ringkasan_view',
         ],
         'ADMIN_GUDANG' => [
             'qc_mobile_view',

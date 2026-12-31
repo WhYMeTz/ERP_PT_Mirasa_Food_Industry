@@ -787,20 +787,33 @@ class User extends Authenticatable
     {
         return $this->isSuperAdmin()
             || $this->canAccessBayarHutang()
+            || $this->canAccessKasKeluar()
             || $this->canAccessBayarPiutang()
             || $this->canAccessKasMasuk()
             || $this->canAccessKasBank();
     }
 
+    public function canAccessKasKeluar(): bool
+    {
+        return $this->isSuperAdmin()
+            || $this->canDo('kas_keluar_view')
+            || $this->canDo('kas_keluar_create')
+            || $this->canDo('kas_keluar_void');
+    }
+
     /**
-     * Hak akses Pilar 6: Akuntansi (Tagihan Pembelian GRN, Verifikasi & Jurnal Umum, Buku Besar, COA, Laporan)
+     * Hak akses Pilar 6: Akuntansi (Verifikasi Jurnal, Jurnal Umum, Buku Besar, COA, Kategori Kas, Laporan)
      */
     public function canAccessAkuntansi(): bool
     {
         return $this->isSuperAdmin()
-            || $this->canAccessLaporanKeuangan()
+            || $this->canAccessVerifikasiJurnal()
             || $this->canAccessJurnal()
-            || $this->canAccessCoa();
+            || $this->canAccessBukuBesar()
+            || $this->canAccessCoa()
+            || $this->canAccessKategoriPengeluaran()
+            || $this->canAccessKategoriPenerimaan()
+            || $this->canAccessLaporanKeuangan();
     }
 
     /**
@@ -811,12 +824,50 @@ class User extends Authenticatable
         return $this->canAccessTransaksiKeuangan() || $this->canAccessAkuntansi();
     }
 
-    public function canAccessLaporanKeuangan(): bool
+    public function canAccessVerifikasiJurnal(): bool
     {
         return $this->isSuperAdmin()
-            || $this->canDo('laporan_keuangan_view')
-            || $this->canAccessJurnal()
-            || $this->canAccessCoa();
+            || $this->canDo('verifikasi_jurnal_view')
+            || $this->canDo('verifikasi_jurnal_approve');
+    }
+
+    public function canAccessBukuBesar(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('buku_besar_view');
+    }
+
+    public function canAccessLaporanRingkasan(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('laporan_keuangan_view');
+    }
+
+    public function canAccessLaporanLabaRugi(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('laporan_laba_rugi_view');
+    }
+
+    public function canAccessLaporanNeraca(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('laporan_neraca_view');
+    }
+
+    public function canAccessLaporanArusKas(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('laporan_arus_kas_view');
+    }
+
+    public function canAccessLaporanNeracaSaldo(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('laporan_neraca_saldo_view');
+    }
+
+    public function canAccessLaporanKeuangan(): bool
+    {
+        return $this->canAccessLaporanRingkasan()
+            || $this->canAccessLaporanLabaRugi()
+            || $this->canAccessLaporanNeraca()
+            || $this->canAccessLaporanArusKas()
+            || $this->canAccessLaporanNeracaSaldo();
     }
 
     public function canAccessJurnal(): bool
@@ -1525,6 +1576,139 @@ class User extends Authenticatable
             || $this->canAccessTerima() || $this->canAccessPo() || $this->canAccessHutang()
             || $this->canAccessSo()
             || $this->canAccessProduksi();
+    }
+
+    // =========================================================================
+    // PORTAL PIMPINAN (APPROVAL & MONITORING) HELPERS
+    // =========================================================================
+
+    public function canDoAny(array $permissions): bool
+    {
+        foreach ($permissions as $perm) {
+            if ($this->canDo($perm)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public function canPortalPo(): bool
+    {
+        return $this->canDoAny(['portal_po_view', 'portal_po_approve', 'po_approve']);
+    }
+
+    public function canPortalPoApprove(): bool
+    {
+        return $this->canDoAny(['portal_po_approve', 'po_approve']);
+    }
+
+    public function canPortalSo(): bool
+    {
+        return $this->canDoAny(['portal_so_view', 'portal_so_approve']);
+    }
+
+    public function canPortalSoApprove(): bool
+    {
+        return $this->canDo('portal_so_approve');
+    }
+
+    public function canPortalBayar(): bool
+    {
+        return $this->canDoAny(['portal_bayar_view', 'portal_bayar_approve']);
+    }
+
+    public function canPortalBayarApprove(): bool
+    {
+        return $this->canDo('portal_bayar_approve');
+    }
+
+    public function canPortalHutang(): bool
+    {
+        return $this->canDo('portal_hutang_view');
+    }
+
+    public function canPortalPiutang(): bool
+    {
+        return $this->canDo('portal_piutang_view');
+    }
+
+    public function canPortalStok(): bool
+    {
+        return $this->canDo('portal_stok_view');
+    }
+
+    public function canPortalProduksi(): bool
+    {
+        return $this->canDo('portal_produksi_view');
+    }
+
+    public function canPortalHpp(): bool
+    {
+        return $this->canDo('portal_hpp_view');
+    }
+
+    public function canPortalPenjualan(): bool
+    {
+        return $this->canDo('portal_penjualan_view');
+    }
+
+    public function canPortalRetur(): bool
+    {
+        return $this->canDoAny(['portal_retur_view', 'portal_retur_review']);
+    }
+
+    public function canPortalReturReview(): bool
+    {
+        return $this->canDo('portal_retur_review');
+    }
+
+    public function canPortalSelisih(): bool
+    {
+        return $this->canDoAny(['portal_selisih_view', 'portal_selisih_review']);
+    }
+
+    public function canPortalSelisihReview(): bool
+    {
+        return $this->canDo('portal_selisih_review');
+    }
+
+    public function canPortalRingkasan(): bool
+    {
+        return $this->canDo('portal_ringkasan_view');
+    }
+
+    public function canAccessPortalAtasan(): bool
+    {
+        return $this->canPortalPo()
+            || $this->canPortalSo()
+            || $this->canPortalBayar()
+            || $this->canPortalHutang()
+            || $this->canPortalPiutang()
+            || $this->canPortalStok()
+            || $this->canPortalProduksi()
+            || $this->canPortalHpp()
+            || $this->canPortalPenjualan()
+            || $this->canPortalRetur()
+            || $this->canPortalSelisih()
+            || $this->canPortalRingkasan();
+    }
+
+    public function getPortalAtasanEntryRoute(): string
+    {
+        if ($this->canPortalPo()) return 'gudang.po.approval_center';
+        if ($this->canPortalSo()) return 'gudang.po.approval_center.so';
+        if ($this->canPortalBayar()) return 'gudang.po.approval_center.hutang_bayar';
+        if ($this->canPortalHutang()) return 'gudang.po.approval_center.hutang';
+        if ($this->canPortalPiutang()) return 'gudang.po.approval_center.piutang';
+        if ($this->canPortalStok()) return 'gudang.po.approval_center.stok_bahan';
+        if ($this->canPortalProduksi()) return 'gudang.po.approval_center.hasil_produksi';
+        if ($this->canPortalHpp()) return 'gudang.po.approval_center.hpp';
+        if ($this->canPortalPenjualan()) return 'gudang.po.approval_center.laporan_penjualan';
+        if ($this->canPortalRetur()) return 'gudang.po.approval_center.retur_penjualan';
+        if ($this->canPortalSelisih()) return 'gudang.po.approval_center.selisih_produksi_page';
+        if ($this->canPortalRingkasan()) return 'gudang.po.approval_center.ringkasan_eksekutif';
+
+        return 'gudang.po.approval_center';
     }
 
     /**

@@ -561,6 +561,44 @@ class PoController extends Controller
                 unset($returRow);
             }
 
+            $totalPesanQty = (float) $po->details->sum('pesan_qty');
+            $totalTerimaQty = (float) $po->details->sum('terima_qty');
+            $cancelReason = null;
+            if ($po->status_cd === 'CANCELLED' && !empty($po->catatan_txt)) {
+                if (preg_match('/Dibatalkan:\s*(.+)$/is', (string) $po->catatan_txt, $m)) {
+                    $cancelReason = trim($m[1]);
+                } else {
+                    $cancelReason = trim((string) $po->catatan_txt);
+                }
+            }
+
+            $poData['progress'] = [
+                'status_cd'            => $po->status_cd,
+                'is_approved'          => $isApprovedState,
+                'approver_nm'          => $isApprovedState
+                    ? $approverDisplayName
+                    : ($po->approver?->name ?? $approverUser?->name ?? null),
+                'approved_at_fmt'      => $po->approved_at
+                    ? \Carbon\Carbon::parse($po->approved_at)->locale('id')->translatedFormat('d M Y, H:i')
+                    : null,
+                'is_sent_to_supplier'  => $po->isSentToSupplier(),
+                'sent_at_fmt'          => $po->sent_to_supplier_at
+                    ? \Carbon\Carbon::parse($po->sent_to_supplier_at)->locale('id')->translatedFormat('d M Y, H:i')
+                    : null,
+                'sent_by'              => $po->sent_to_supplier_by,
+                'qc_count'             => $po->qcInbound->count(),
+                'total_pesan'          => $totalPesanQty,
+                'total_terima'         => $totalTerimaQty,
+                'terima_pct'           => (float) $po->persentase_terima,
+                'is_closed'            => !empty($po->closed_at) || $po->status_cd === 'CLOSED',
+                'closed_at_fmt'        => $po->closed_at
+                    ? \Carbon\Carbon::parse($po->closed_at)->locale('id')->translatedFormat('d M Y, H:i')
+                    : null,
+                'closed_by'            => $po->closed_by,
+                'rejection_reason'     => $po->reject_reason,
+                'cancel_reason'        => $cancelReason,
+            ];
+
             $poData['permissions'] = [
                 'can_edit'       => (bool) $canEdit,
                 'can_view_retur' => $canViewRetur,

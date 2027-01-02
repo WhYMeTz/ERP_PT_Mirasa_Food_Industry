@@ -321,6 +321,176 @@ function closePoDetailModal() {
 }
 window.closePoDetailModal = closePoDetailModal;
 
+function renderPoProgressTracker(po, fallbackPesan, fallbackTerima, fallbackPct) {
+    const container = document.getElementById('poDetailProgressTracker');
+    if (!container) return;
+
+    const prog = po.progress || {};
+    const statusCd = prog.status_cd || po.status_cd || '';
+
+    const formatDate = (dateStr) => {
+        if (!dateStr) return '';
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return String(dateStr);
+        return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    };
+
+    if (statusCd === 'CANCELLED' || statusCd === 'REJECTED') {
+        const isCancelled = statusCd === 'CANCELLED';
+        const title = isCancelled ? 'Purchase Order Dibatalkan' : 'Ditolak Atasan';
+        let reason = isCancelled ? (prog.cancel_reason || '') : (prog.rejection_reason || po.reject_reason || '');
+        if (!reason && isCancelled && po.catatan_txt) {
+            const match = String(po.catatan_txt).match(/Dibatalkan:\s*(.+)$/i);
+            reason = match ? match[1].trim() : '';
+        }
+        const actor = !isCancelled && po.rejected_by ? `Oleh ${escapePoHtml(po.rejected_by)}` : '';
+        const actorTime = !isCancelled && po.rejected_at ? formatDate(po.rejected_at) : '';
+        const metaParts = [actor, actorTime].filter(Boolean).join(' &middot; ');
+
+        container.innerHTML = `
+            <div class="mac-po-tracker-terminated">
+                <div class="mac-po-tracker-term-icon">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </div>
+                <div class="mac-po-tracker-term-body">
+                    <div class="mac-po-tracker-term-title">${title}</div>
+                    ${metaParts ? `<div class="mac-po-tracker-term-meta">${metaParts}</div>` : ''}
+                    <div class="mac-po-tracker-term-reason">${reason ? escapePoHtml(reason) : 'Tidak ada keterangan alasan.'}</div>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    const totalPesan = typeof prog.total_pesan !== 'undefined' ? parseFloat(prog.total_pesan) || 0 : fallbackPesan;
+    const totalTerima = typeof prog.total_terima !== 'undefined' ? parseFloat(prog.total_terima) || 0 : fallbackTerima;
+    const pct = typeof prog.terima_pct !== 'undefined' ? parseFloat(prog.terima_pct) || 0 : fallbackPct;
+    const qcCount = typeof prog.qc_count !== 'undefined' ? parseInt(prog.qc_count, 10) || 0 : (po.qc_inbound ? po.qc_inbound.length : 0);
+
+    const isApproved = Boolean(prog.is_approved ?? po.is_approved_state ?? ['APPROVED', 'OPEN', 'PARTIAL', 'COMPLETED', 'CLOSED'].includes(statusCd));
+    const approverNm = prog.approver_nm || po.approver_display_name || (po.approver ? po.approver.name : '') || '';
+    const approvedAtFmt = prog.approved_at_fmt || po.approved_at_formatted || (po.approved_at ? formatDate(po.approved_at) : '');
+
+    // Stage 1: Persetujuan Atasan
+    let s1State = 'is-pending';
+    let s1Status = 'Draft';
+    let s1Meta = 'Belum diajukan';
+    if (isApproved) {
+        s1State = 'is-done';
+        s1Status = 'Disetujui';
+        const parts = [approverNm ? escapePoHtml(approverNm) : '', approvedAtFmt ? escapePoHtml(approvedAtFmt) : ''].filter(Boolean);
+        s1Meta = parts.length ? parts.join(' &middot; ') : 'Telah disetujui';
+    } else if (statusCd === 'PENDING_APPROVAL') {
+        s1State = 'is-active';
+        s1Status = 'Menunggu Approval';
+        s1Meta = approverNm ? `Atasan: ${escapePoHtml(approverNm)}` : 'Menunggu verifikasi atasan';
+    } else if (statusCd === 'REVISION') {
+        s1State = 'is-revision';
+        s1Status = 'Perlu Revisi';
+        s1Meta = 'Menunggu perbaikan dokumen';
+    }
+
+    // Stage 2: Kirim ke Supplier
+    const isSent = Boolean(prog.is_sent_to_supplier ?? po.is_sent_to_supplier ?? po.sent_to_supplier_at);
+    const sentAtFmt = prog.sent_at_fmt || (po.sent_to_supplier_at ? formatDate(po.sent_to_supplier_at) : '');
+    let s2State = 'is-pending';
+    let s2Status = 'Belum Dikirim';
+    let s2Meta = 'Menunggu pengiriman';
+    if (isSent) {
+        s2State = 'is-done';
+        s2Status = 'Terkirim';
+        s2Meta = sentAtFmt ? escapePoHtml(sentAtFmt) : 'Sudah dikirim ke supplier';
+    } else if (totalTerima > 0 || qcCount > 0) {
+        s2State = 'is-skipped';
+        s2Status = 'Belum Dikirim';
+        s2Meta = 'Penerimaan tanpa kirim email';
+    } else if (isApproved) {
+        s2State = 'is-active';
+        s2Status = 'Belum Dikirim';
+        s2Meta = 'Siap dikirim ke supplier';
+    }
+
+    // Stage 3: QC & Penerimaan
+    const isClosed = Boolean(prog.is_closed ?? po.closed_at ?? statusCd === 'CLOSED');
+    let s3State = 'is-pending';
+    let s3Status = 'Belum Diterima';
+    let s3Meta = `0 / ${formatPoQty(totalPesan)} (0%)`;
+    if (totalTerima > 0) {
+        s3State = (pct >= 100 || statusCd === 'COMPLETED' || isClosed) ? 'is-done' : 'is-active';
+        s3Status = `${formatPoQty(totalTerima)} / ${formatPoQty(totalPesan)} (${pct}%)`;
+        s3Meta = qcCount > 0 ? `${qcCount} tiket QC tercatat` : 'Penerimaan barang tercatat';
+    } else if (qcCount > 0) {
+        s3State = 'is-active';
+        s3Status = `0 / ${formatPoQty(totalPesan)} (0%)`;
+        s3Meta = `${qcCount} tiket QC &middot; Menunggu masuk gudang`;
+    } else if (isSent) {
+        s3State = 'is-active';
+        s3Status = 'Belum Diterima';
+        s3Meta = `0 / ${formatPoQty(totalPesan)} (0%)`;
+    }
+
+    // Stage 4: Selesai / Penutupan
+    const closedAtFmt = prog.closed_at_fmt || (po.closed_at ? formatDate(po.closed_at) : '');
+    let s4State = 'is-pending';
+    let s4Status = 'Belum Selesai';
+    let s4Meta = totalTerima > 0 ? `Berjalan (${pct}%)` : 'Menunggu realisasi';
+    if (isClosed) {
+        s4State = 'is-done';
+        s4Status = 'Ditutup (Batal Sisa)';
+        s4Meta = closedAtFmt ? `${escapePoHtml(closedAtFmt)} &middot; ${pct}%` : `Selesai ${pct}%`;
+    } else if (statusCd === 'COMPLETED' || pct >= 100) {
+        s4State = 'is-done';
+        s4Status = 'Selesai (100%)';
+        s4Meta = po.is_over_po ? `Realisasi ${pct}% (Over PO)` : 'Kuota terpenuhi';
+    }
+
+    const iconCheck = `<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>`;
+    const iconDot = `<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></svg>`;
+    const iconSkip = `<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14"/></svg>`;
+    const iconWarn = `<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01"/></svg>`;
+
+    const getIcon = (state, num) => {
+        if (state === 'is-done') return iconCheck;
+        if (state === 'is-active') return iconDot;
+        if (state === 'is-skipped') return iconSkip;
+        if (state === 'is-revision') return iconWarn;
+        return `<span class="mac-po-step-num">${num}</span>`;
+    };
+
+    const steps = [
+        { num: 1, title: 'Persetujuan Atasan', state: s1State, status: s1Status, meta: s1Meta },
+        { num: 2, title: 'Kirim ke Supplier', state: s2State, status: s2Status, meta: s2Meta },
+        { num: 3, title: 'QC &amp; Penerimaan', state: s3State, status: s3Status, meta: s3Meta },
+        { num: 4, title: 'Selesai / Penutupan', state: s4State, status: s4Status, meta: s4Meta },
+    ];
+
+    const stepsHtml = steps.map((step, idx) => {
+        const nextStep = steps[idx + 1];
+        const lineDone = nextStep && (step.state === 'is-done' || (step.state === 'is-skipped' && nextStep.state !== 'is-pending'));
+        const connectorHtml = idx < steps.length - 1
+            ? `<span class="mac-po-step-line ${lineDone ? 'is-filled' : ''}" aria-hidden="true"></span>`
+            : '';
+
+        return `
+            <div class="mac-po-step ${step.state}">
+                <div class="mac-po-step-head">
+                    <span class="mac-po-step-circle">${getIcon(step.state, step.num)}</span>
+                    ${connectorHtml}
+                </div>
+                <div class="mac-po-step-body">
+                    <div class="mac-po-step-title">${step.title}</div>
+                    <div class="mac-po-step-status tabular-nums">${step.status}</div>
+                    <div class="mac-po-step-meta tabular-nums">${step.meta}</div>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    container.innerHTML = `<div class="mac-po-progress-tracker">${stepsHtml}</div>`;
+}
+
 function renderPoDetail(po) {
     const spinner = document.getElementById('poDetailLoadingSpinner');
     const content = document.getElementById('poDetailContentBody');
@@ -459,7 +629,10 @@ function renderPoDetail(po) {
         }
     }
 
-    // 2. Operational Status Banner (CLOSED / PENDING_APPROVAL / REVISION / REJECTED)
+    // 1b. Render Progress Tracker Bar 4-Tahap
+    renderPoProgressTracker(po, totPesan, totTerima, pct);
+
+    // 2. Operational Status Banner (CLOSED / PENDING_APPROVAL / REVISION)
     const statusBanner = document.getElementById('poDetailStatusBanner');
     if (statusBanner) {
         let bannerHtml = '';
@@ -528,24 +701,8 @@ function renderPoDetail(po) {
                     ` : ''}
                 </div>
             `;
-        } else if (po.status_cd === 'REJECTED' || po.rejected_by || po.reject_reason) {
-            bannerHtml = `
-                <div class="mac-po-alert-banner is-danger">
-                    <div class="mac-po-alert-inner">
-                        <div class="mac-po-alert-icon">
-                            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                        </div>
-                        <div>
-                            <h4 class="mac-po-alert-title">Dokumen PO Ditolak</h4>
-                            <p class="mac-po-alert-desc">
-                                ${po.rejected_by ? `Direksi / Reviewer: <strong>${escapePoHtml(po.rejected_by)}</strong>` : 'Permohonan Purchase Order ditolak oleh Atasan.'}
-                                ${po.rejected_at ? ` &middot; ${escapePoHtml(formatDate(po.rejected_at, true))}` : ''}
-                            </p>
-                            ${po.reject_reason ? `<div class="mac-po-alert-reason">${escapePoHtml(po.reject_reason)}</div>` : ''}
-                        </div>
-                    </div>
-                </div>
-            `;
+        } else if (po.status_cd !== 'REJECTED' && (po.rejected_by || po.reject_reason)) {
+            bannerHtml = '';
         }
 
         if (bannerHtml) {
@@ -1872,6 +2029,7 @@ function openKirimSupplierModal(poData) {
     const elNotes = document.getElementById('modalSendCustomNotes');
     const errBox = document.getElementById('sendSupplierAlertError');
     const btn = document.getElementById('btnSubmitSendSupplier');
+    const previewPdfBtn = document.getElementById('kirimPoPreviewPdfBtn');
 
     if (!modal || !form) return;
 
@@ -1883,13 +2041,17 @@ function openKirimSupplierModal(poData) {
     if (btn) {
         btn.disabled = false;
         btn.innerHTML = `
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
             <span>Kirim Email Sekarang</span>
         `;
     }
 
     const base = window.poConfig?.baseUrl || '/gudang/po';
     form.action = base + '/' + poData.po_id + '/send-supplier';
+
+    if (previewPdfBtn) {
+        previewPdfBtn.href = base + '/' + poData.po_id + '/export-pdf';
+    }
 
     if (elPoNo) elPoNo.textContent = poData.po_no || '-';
     if (elSupplierNm) elSupplierNm.textContent = poData.supplier_nm || '-';
@@ -1912,12 +2074,17 @@ function closeKirimSupplierModal() {
 function submitKirimSupplier(event) {
     const btn = document.getElementById('btnSubmitSendSupplier');
     if (btn) {
+        if (btn.disabled) {
+            if (event) event.preventDefault();
+            return false;
+        }
         btn.disabled = true;
         btn.innerHTML = `
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="animation: spin 1s linear infinite;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-            <span>Sedang Memproses &amp; Mengirim...</span>
+            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="animation: spin 1s linear infinite;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span>Mengirim...</span>
         `;
     }
+    return true;
 }
 
 /**

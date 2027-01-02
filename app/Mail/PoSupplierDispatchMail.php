@@ -10,6 +10,7 @@ use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
 
 class PoSupplierDispatchMail extends Mailable
 {
@@ -17,7 +18,8 @@ class PoSupplierDispatchMail extends Mailable
 
     public function __construct(
         public DatPoHdr $po,
-        public ?string $customNotes = null
+        public ?string $customNotes = null,
+        public ?string $senderName = null
     ) {}
 
     public function envelope(): Envelope
@@ -41,7 +43,14 @@ class PoSupplierDispatchMail extends Mailable
     public function attachments(): array
     {
         try {
-            $this->po->loadMissing(['details.barang.satuanDasar', 'supplier', 'gudang']);
+            $this->po->loadMissing([
+                'details.barang.satuanDasar',
+                'details.pajak',
+                'supplier',
+                'gudang',
+                'pph',
+                'approver',
+            ]);
 
             $logoPath = public_path('images/logo.png');
             $logoBase64 = null;
@@ -52,6 +61,8 @@ class PoSupplierDispatchMail extends Mailable
             $pdf = Pdf::loadView('gudang.po.pdf', [
                 'po'         => $this->po,
                 'logoBase64' => $logoBase64,
+                'printedAt'  => now(),
+                'printedBy'  => $this->senderName ?? auth()->user()?->name ?? 'System',
             ]);
             $pdf->setPaper('a4', 'portrait');
             $pdf->setOption('isHtml5ParserEnabled', true);
@@ -63,7 +74,8 @@ class PoSupplierDispatchMail extends Mailable
                     ->withMime('application/pdf'),
             ];
         } catch (\Throwable $e) {
-            return [];
+            Log::error("Gagal merender PDF lampiran PO {$this->po->po_no}: " . $e->getMessage());
+            throw new \RuntimeException("Gagal merender dokumen PDF Purchase Order: " . $e->getMessage(), 0, $e);
         }
     }
 }

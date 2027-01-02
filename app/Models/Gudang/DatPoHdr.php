@@ -621,6 +621,16 @@ class DatPoHdr extends Model
     }
 
     /**
+     * Relasi ke Riwayat Pengiriman Email PO ke Supplier
+     */
+    public function emailLogs(): HasMany
+    {
+        return $this->hasMany(DatPoEmailLog::class, 'po_id', 'po_id')
+            ->orderByDesc('sent_at')
+            ->orderByDesc('log_id');
+    }
+
+    /**
      * Cek apakah dokumen PO sudah disetujui resmi
      */
     public function isApproved(): bool

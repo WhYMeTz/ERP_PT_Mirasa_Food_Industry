@@ -291,6 +291,166 @@
         </div>
     </div>
 
+    {{-- 2b. PROGRESS TRACKER BAR 4-TAHAP --}}
+    @php
+        $isTerminatedTracker = in_array($po->status_cd, ['CANCELLED', 'REJECTED'], true);
+        $cancelReasonTracker = '';
+        if ($po->status_cd === 'CANCELLED' && !empty($po->catatan_txt)) {
+            if (preg_match('/Dibatalkan:\s*(.+)$/is', (string) $po->catatan_txt, $mCancel)) {
+                $cancelReasonTracker = trim($mCancel[1]);
+            } else {
+                $cancelReasonTracker = trim((string) $po->catatan_txt);
+            }
+        }
+    @endphp
+    <div class="po-progress-tracker-wrap no-print">
+        @if ($isTerminatedTracker)
+            @php
+                $isCancelled = $po->status_cd === 'CANCELLED';
+                $termTitle = $isCancelled ? 'Purchase Order Dibatalkan' : 'Ditolak Atasan';
+                $termReason = $isCancelled ? $cancelReasonTracker : ($po->reject_reason ?? '');
+                $termMetaParts = [];
+                if (!$isCancelled && !empty($po->rejected_by)) {
+                    $termMetaParts[] = 'Oleh ' . $po->rejected_by;
+                }
+                if (!$isCancelled && !empty($po->rejected_at)) {
+                    $termMetaParts[] = \Carbon\Carbon::parse($po->rejected_at)->locale('id')->translatedFormat('d M Y');
+                }
+            @endphp
+            <div class="po-tracker-terminated">
+                <div class="po-tracker-term-icon">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </div>
+                <div class="po-tracker-term-body">
+                    <div class="po-tracker-term-title">{{ $termTitle }}</div>
+                    @if (!empty($termMetaParts))
+                        <div class="po-tracker-term-meta">{{ implode(' · ', $termMetaParts) }}</div>
+                    @endif
+                    <div class="po-tracker-term-reason">{{ $termReason !== '' ? $termReason : 'Tidak ada keterangan alasan.' }}</div>
+                </div>
+            </div>
+        @else
+            @php
+                $isApprovedTracker = $po->isApproved() || in_array($po->status_cd, ['APPROVED', 'OPEN', 'PARTIAL', 'COMPLETED', 'CLOSED'], true);
+                $approverNmTracker = $po->approver?->name ?? (!empty($po->approved_by) ? $po->approved_by : null);
+                $approvedAtTracker = $po->approved_at ? \Carbon\Carbon::parse($po->approved_at)->locale('id')->translatedFormat('d M Y, H:i') : null;
+
+                $s1State = 'is-pending';
+                $s1Status = 'Draft';
+                $s1Meta = 'Belum diajukan';
+                if ($isApprovedTracker) {
+                    $s1State = 'is-done';
+                    $s1Status = 'Disetujui';
+                    $s1Parts = array_filter([$approverNmTracker, $approvedAtTracker]);
+                    $s1Meta = !empty($s1Parts) ? implode(' · ', $s1Parts) : 'Telah disetujui';
+                } elseif ($po->status_cd === 'PENDING_APPROVAL') {
+                    $s1State = 'is-active';
+                    $s1Status = 'Menunggu Approval';
+                    $s1Meta = $approverNmTracker ? ('Atasan: ' . $approverNmTracker) : 'Menunggu verifikasi atasan';
+                } elseif ($po->status_cd === 'REVISION') {
+                    $s1State = 'is-revision';
+                    $s1Status = 'Perlu Revisi';
+                    $s1Meta = 'Menunggu perbaikan dokumen';
+                }
+
+                $isSentTracker = $po->isSentToSupplier();
+                $sentAtTracker = $po->sent_to_supplier_at ? \Carbon\Carbon::parse($po->sent_to_supplier_at)->locale('id')->translatedFormat('d M Y, H:i') : null;
+                $qcCountTracker = $po->qcInbound->count();
+
+                $s2State = 'is-pending';
+                $s2Status = 'Belum Dikirim';
+                $s2Meta = 'Menunggu pengiriman';
+                if ($isSentTracker) {
+                    $s2State = 'is-done';
+                    $s2Status = 'Terkirim';
+                    $s2Meta = $sentAtTracker ?: 'Sudah dikirim ke supplier';
+                } elseif ($totalTerima > 0 || $qcCountTracker > 0) {
+                    $s2State = 'is-skipped';
+                    $s2Status = 'Belum Dikirim';
+                    $s2Meta = 'Penerimaan tanpa kirim email';
+                } elseif ($isApprovedTracker) {
+                    $s2State = 'is-active';
+                    $s2Status = 'Belum Dikirim';
+                    $s2Meta = 'Siap dikirim ke supplier';
+                }
+
+                $isClosedTracker = !empty($po->closed_at) || $po->status_cd === 'CLOSED';
+                $s3State = 'is-pending';
+                $s3Status = 'Belum Diterima';
+                $s3Meta = '0 / ' . $formatQty($totalPesan) . ' (0%)';
+                if ($totalTerima > 0) {
+                    $s3State = ($pct >= 100 || $po->status_cd === 'COMPLETED' || $isClosedTracker) ? 'is-done' : 'is-active';
+                    $s3Status = $formatQty($totalTerima) . ' / ' . $formatQty($totalPesan) . ' (' . $pct . '%)';
+                    $s3Meta = $qcCountTracker > 0 ? ($qcCountTracker . ' tiket QC tercatat') : 'Penerimaan barang tercatat';
+                } elseif ($qcCountTracker > 0) {
+                    $s3State = 'is-active';
+                    $s3Status = '0 / ' . $formatQty($totalPesan) . ' (0%)';
+                    $s3Meta = $qcCountTracker . ' tiket QC · Menunggu masuk gudang';
+                } elseif ($isSentTracker) {
+                    $s3State = 'is-active';
+                    $s3Status = 'Belum Diterima';
+                    $s3Meta = '0 / ' . $formatQty($totalPesan) . ' (0%)';
+                }
+
+                $closedAtTracker = $po->closed_at ? \Carbon\Carbon::parse($po->closed_at)->locale('id')->translatedFormat('d M Y, H:i') : null;
+                $s4State = 'is-pending';
+                $s4Status = 'Belum Selesai';
+                $s4Meta = $totalTerima > 0 ? ('Berjalan (' . $pct . '%)') : 'Menunggu realisasi';
+                if ($isClosedTracker) {
+                    $s4State = 'is-done';
+                    $s4Status = 'Ditutup (Batal Sisa)';
+                    $s4Meta = $closedAtTracker ? ($closedAtTracker . ' · ' . $pct . '%') : ('Selesai ' . $pct . '%');
+                } elseif ($po->status_cd === 'COMPLETED' || $pct >= 100) {
+                    $s4State = 'is-done';
+                    $s4Status = 'Selesai (100%)';
+                    $s4Meta = $po->isOverPo() ? ('Realisasi ' . $pct . '% (Over PO)') : 'Kuota terpenuhi';
+                }
+
+                $trackerSteps = [
+                    ['num' => 1, 'title' => 'Persetujuan Atasan', 'state' => $s1State, 'status' => $s1Status, 'meta' => $s1Meta],
+                    ['num' => 2, 'title' => 'Kirim ke Supplier', 'state' => $s2State, 'status' => $s2Status, 'meta' => $s2Meta],
+                    ['num' => 3, 'title' => 'QC & Penerimaan', 'state' => $s3State, 'status' => $s3Status, 'meta' => $s3Meta],
+                    ['num' => 4, 'title' => 'Selesai / Penutupan', 'state' => $s4State, 'status' => $s4Status, 'meta' => $s4Meta],
+                ];
+            @endphp
+            <div class="po-progress-tracker">
+                @foreach ($trackerSteps as $idx => $step)
+                    @php
+                        $nextStep = $trackerSteps[$idx + 1] ?? null;
+                        $lineFilled = $nextStep && ($step['state'] === 'is-done' || ($step['state'] === 'is-skipped' && $nextStep['state'] !== 'is-pending'));
+                    @endphp
+                    <div class="po-step {{ $step['state'] }}">
+                        <div class="po-step-head">
+                            <span class="po-step-circle">
+                                @if ($step['state'] === 'is-done')
+                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                                @elseif ($step['state'] === 'is-active')
+                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></svg>
+                                @elseif ($step['state'] === 'is-skipped')
+                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14"/></svg>
+                                @elseif ($step['state'] === 'is-revision')
+                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01"/></svg>
+                                @else
+                                    <span class="po-step-num">{{ $step['num'] }}</span>
+                                @endif
+                            </span>
+                            @if ($idx < count($trackerSteps) - 1)
+                                <span class="po-step-line {{ $lineFilled ? 'is-filled' : '' }}" aria-hidden="true"></span>
+                            @endif
+                        </div>
+                        <div class="po-step-body">
+                            <div class="po-step-title">{{ $step['title'] }}</div>
+                            <div class="po-step-status tabular-nums">{{ $step['status'] }}</div>
+                            <div class="po-step-meta tabular-nums">{{ $step['meta'] }}</div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    </div>
+
     {{-- 3. OPERATIONAL STATUS BANNERS --}}
     <div class="no-print">
         @if ($po->status_cd == 'CLOSED' || (!empty($po->closed_at) && $po->status_cd == 'COMPLETED'))
@@ -360,20 +520,6 @@
                     <a href="{{ route('gudang.po.edit', $po->po_id) }}" class="btn-pill-dark">
                         <span>Edit PO Sekarang</span>
                     </a>
-                </div>
-            </div>
-        @elseif ($po->status_cd == 'REJECTED')
-            <div class="po-alert-banner po-alert-danger">
-                <div class="po-alert-inner">
-                    <div class="po-alert-icon">
-                        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                    </div>
-                    <div>
-                        <h4 class="po-alert-title">Dokumen PO Ditolak</h4>
-                        <p class="po-alert-desc">
-                            Permohonan Purchase Order ditolak oleh Atasan. Dokumen tidak dapat diproses lebih lanjut.
-                        </p>
-                    </div>
                 </div>
             </div>
         @endif

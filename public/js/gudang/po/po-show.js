@@ -565,6 +565,7 @@ function openKirimSupplierModal(poData) {
     const elNotes = document.getElementById('modalSendCustomNotes');
     const errBox = document.getElementById('sendSupplierAlertError');
     const btn = document.getElementById('btnSubmitSendSupplier');
+    const previewPdfBtn = document.getElementById('kirimPoPreviewPdfBtn');
 
     if (!modal || !form) return;
 
@@ -576,13 +577,17 @@ function openKirimSupplierModal(poData) {
     if (btn) {
         btn.disabled = false;
         btn.innerHTML = `
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
             <span>Kirim Email Sekarang</span>
         `;
     }
 
     const base = window.poConfig?.baseUrl || '/gudang/po';
     form.action = base + '/' + poData.po_id + '/send-supplier';
+
+    if (previewPdfBtn) {
+        previewPdfBtn.href = base + '/' + poData.po_id + '/export-pdf';
+    }
 
     if (elPoNo) elPoNo.textContent = poData.po_no || '-';
     if (elSupplierNm) elSupplierNm.textContent = poData.supplier_nm || '-';
@@ -604,15 +609,20 @@ function closeKirimSupplierModal() {
 }
 window.closeKirimSupplierModal = closeKirimSupplierModal;
 
-function submitKirimSupplier() {
+function submitKirimSupplier(event) {
     const btn = document.getElementById('btnSubmitSendSupplier');
     if (btn) {
+        if (btn.disabled) {
+            if (event) event.preventDefault();
+            return false;
+        }
         btn.disabled = true;
         btn.innerHTML = `
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="animation: spin 1s linear infinite;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-            <span>Sedang Memproses &amp; Mengirim...</span>
+            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="animation: spin 1s linear infinite;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span>Mengirim...</span>
         `;
     }
+    return true;
 }
 window.submitKirimSupplier = submitKirimSupplier;
 

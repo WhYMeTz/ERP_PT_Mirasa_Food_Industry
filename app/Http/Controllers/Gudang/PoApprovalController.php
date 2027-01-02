@@ -715,6 +715,18 @@ class PoApprovalController extends Controller
      */
     public function sendToSupplier(Request $request, int $id): RedirectResponse|JsonResponse
     {
+        $poRecord = DatPoHdr::findOrFail($id);
+        $user = Auth::user();
+        if ($user && !$user->isSuperAdmin() && !$user->canAccessGudang((int) $poRecord->gudang_id)) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => 'Anda tidak memiliki akses ke gudang Purchase Order ini.',
+                ], 403);
+            }
+            abort(403, 'Anda tidak memiliki akses ke gudang Purchase Order ini.');
+        }
+
         $request->validate([
             'supplier_email' => 'required|email|max:150',
             'custom_notes'   => 'nullable|string|max:1000',
@@ -724,12 +736,29 @@ class PoApprovalController extends Controller
             'supplier_email.email'    => 'Format email supplier tidak valid.',
         ]);
 
+        $ccRaw = $request->input('cc_email');
+        if (!empty($ccRaw)) {
+            $ccItems = array_filter(array_map('trim', explode(',', $ccRaw)), fn ($v) => $v !== '');
+            $invalidCc = array_filter($ccItems, fn ($email) => !filter_var($email, FILTER_VALIDATE_EMAIL));
+            if (!empty($invalidCc)) {
+                $msg = 'Format email CC tidak valid: ' . implode(', ', $invalidCc);
+                if ($request->wantsJson()) {
+                    return response()->json([
+                        'status'  => 'error',
+                        'message' => $msg,
+                        'errors'  => ['cc_email' => [$msg]],
+                    ], 422);
+                }
+                return back()->withErrors(['cc_email' => $msg])->withInput();
+            }
+        }
+
         try {
             $po = $this->poService->sendToSupplier(
                 $id,
                 $request->input('supplier_email'),
                 $request->input('custom_notes'),
-                $request->input('cc_email')
+                $ccRaw
             );
 
             if ($request->wantsJson()) {

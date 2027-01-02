@@ -4,6 +4,7 @@ namespace App\Services\Gudang;
 use App\Mail\PoApprovalRequestMail;
 use App\Mail\PoSupplierDispatchMail;
 use App\Models\Gudang\DatPoDtl;
+use App\Models\Gudang\DatPoEmailLog;
 use App\Models\Gudang\DatPoHdr;
 use App\Models\Gudang\DatPoRevisiLog;
 use App\Models\Gudang\DatStokBatch;
@@ -1593,27 +1594,50 @@ class PoService
     {
         $po = DatPoHdr::findOrFail($poId);
 
-        if (!in_array($po->status_cd, ['APPROVED', 'PARTIAL'])) {
-            throw new Exception("Hanya Purchase Order yang sudah disetujui resmi (APPROVED) yang dapat dikirim ke supplier.");
+        if (!in_array($po->status_cd, ['APPROVED', 'OPEN', 'PARTIAL', 'COMPLETED'], true)) {
+            throw new Exception("Hanya Purchase Order dengan status APPROVED, OPEN, PARTIAL, atau COMPLETED yang dapat dikirim ke supplier.");
         }
 
-        if (empty($supplierEmail)) {
-            throw new Exception("Alamat email supplier tujuan wajib diisi.");
+        $supplierEmail = trim($supplierEmail);
+        if (empty($supplierEmail) || !filter_var($supplierEmail, FILTER_VALIDATE_EMAIL)) {
+            throw new Exception("Alamat email supplier tujuan wajib diisi dengan format yang valid.");
         }
+
+        $ccList = [];
+        if (!empty($ccEmail)) {
+            $candidates = array_filter(array_map('trim', explode(',', $ccEmail)), fn ($v) => $v !== '');
+            foreach ($candidates as $email) {
+                if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    throw new Exception("Format alamat email CC tidak valid: {$email}");
+                }
+                $ccList[] = $email;
+            }
+        }
+
+        $user = Auth::user();
+        $senderName = $user?->name ?: 'Admin Purchasing';
+        $ccString = !empty($ccList) ? implode(', ', $ccList) : null;
 
         try {
-            $mail = new PoSupplierDispatchMail($po, $customNotes);
+            $mail = new PoSupplierDispatchMail($po, $customNotes, $senderName);
 
             $mailable = Mail::to($supplierEmail);
-            if (!empty($ccEmail)) {
-                $ccList = array_map('trim', explode(',', $ccEmail));
+            if (!empty($ccList)) {
                 $mailable->cc($ccList);
             }
 
             $mailable->send($mail);
 
-            $user = Auth::user();
-            $senderName = $user?->name ?: 'Admin Purchasing';
+            DatPoEmailLog::create([
+                'po_id'           => $po->po_id,
+                'recipient_email' => $supplierEmail,
+                'cc_emails'       => $ccString,
+                'notes'           => $customNotes,
+                'status'          => 'SENT',
+                'error_message'   => null,
+                'sent_by'         => $senderName,
+                'sent_at'         => now(),
+            ]);
 
             $po->update([
                 'sent_to_supplier_at'   => now(),
@@ -1624,6 +1648,17 @@ class PoService
 
             return $po->fresh(['details.barang', 'supplier', 'gudang', 'approver']);
         } catch (\Throwable $e) {
+            DatPoEmailLog::create([
+                'po_id'           => $po->po_id,
+                'recipient_email' => $supplierEmail,
+                'cc_emails'       => $ccString,
+                'notes'           => $customNotes,
+                'status'          => 'FAILED',
+                'error_message'   => $e->getMessage(),
+                'sent_by'         => $senderName,
+                'sent_at'         => now(),
+            ]);
+
             Log::error("Gagal mengirim email PO ke supplier: " . $e->getMessage());
             throw new Exception("Gagal mengirim email ke supplier: " . $e->getMessage());
         }

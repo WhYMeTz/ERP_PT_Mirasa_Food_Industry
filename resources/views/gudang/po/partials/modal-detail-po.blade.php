@@ -60,7 +60,10 @@
             {{-- Content Container --}}
             <div id="poDetailContentBody" style="display: none;">
 
-                {{-- A. Operational Status Banner (CLOSED / PENDING / REVISION / REJECTED) --}}
+                {{-- 0. Progress Tracker Bar 4-Tahap (atau Banner CANCELLED / REJECTED) --}}
+                <div id="poDetailProgressTracker" class="mac-po-progress-tracker-wrap"></div>
+
+                {{-- A. Operational Status Banner (CLOSED / PENDING / REVISION) --}}
                 <div id="poDetailStatusBanner" style="display: none;"></div>
 
                 {{-- B. 4 KPI Summary Cards --}}

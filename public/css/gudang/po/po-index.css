@@ -2417,6 +2417,529 @@
     border-color: #fca5a5 !important;
 }
 
+/* Progress Tracker Bar 4-Tahap (Modal Detail PO) */
+.mac-po-progress-tracker-wrap {
+    margin-bottom: 1rem;
+}
+
+.mac-po-progress-tracker {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 1rem 0.75rem;
+}
+
+.mac-po-step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    min-width: 0;
+    padding: 0 0.5rem;
+}
+
+.mac-po-step-head {
+    position: relative;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0.6rem;
+}
+
+.mac-po-step-circle {
+    width: 28px;
+    height: 28px;
+    border-radius: 9999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 2;
+    background: #f8fafc;
+    border: 1.5px solid #cbd5e1;
+    color: #64748b;
+    font-size: 0.75rem;
+    font-weight: 700;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.mac-po-step-num {
+    line-height: 1;
+}
+
+.mac-po-step.is-done .mac-po-step-circle {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #ffffff;
+}
+
+.mac-po-step.is-active .mac-po-step-circle {
+    background: #ffffff;
+    border: 2px solid #0f172a;
+    color: #0f172a;
+}
+
+.mac-po-step.is-skipped .mac-po-step-circle {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #64748b;
+}
+
+.mac-po-step.is-revision .mac-po-step-circle {
+    background: #fffbeb;
+    border-color: #f59e0b;
+    color: #b45309;
+}
+
+.mac-po-step-line {
+    position: absolute;
+    top: 13px;
+    left: calc(50% + 20px);
+    right: calc(-50% + 20px);
+    height: 2px;
+    background: #e2e8f0;
+    border-radius: 2px;
+    z-index: 1;
+}
+
+.mac-po-step-line.is-filled {
+    background: #0f172a;
+}
+
+.mac-po-step-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0 0.25rem;
+}
+
+.mac-po-step-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.3;
+}
+
+.mac-po-step.is-pending .mac-po-step-title {
+    color: #64748b;
+}
+
+.mac-po-step-status {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #0f172a;
+    line-height: 1.35;
+}
+
+.mac-po-step.is-pending .mac-po-step-status,
+.mac-po-step.is-skipped .mac-po-step-status {
+    color: #64748b;
+}
+
+.mac-po-step.is-revision .mac-po-step-status {
+    color: #b45309;
+}
+
+.mac-po-step-meta {
+    font-size: 0.72rem;
+    color: #64748b;
+    line-height: 1.35;
+    word-break: break-word;
+}
+
+/* Terminated Banner (CANCELLED / REJECTED) */
+.mac-po-tracker-terminated {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.9rem 1.1rem;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 12px;
+}
+
+.mac-po-tracker-term-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid #fecaca;
+    color: #dc2626;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.mac-po-tracker-term-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.mac-po-tracker-term-title {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #991b1b;
+    line-height: 1.3;
+}
+
+.mac-po-tracker-term-meta {
+    font-size: 0.76rem;
+    color: #7f1d1d;
+    margin-top: 0.15rem;
+}
+
+.mac-po-tracker-term-reason {
+    font-size: 0.8rem;
+    color: #0f172a;
+    margin-top: 0.35rem;
+    padding: 0.45rem 0.65rem;
+    background: #ffffff;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    line-height: 1.4;
+}
+
+@media (max-width: 768px) {
+    .mac-po-progress-tracker {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.85rem;
+        padding: 0.85rem;
+    }
+
+    .mac-po-step {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 0.7rem 0.75rem;
+    }
+
+    .mac-po-step-line {
+        display: none;
+    }
+
+    .mac-po-step-head {
+        margin-bottom: 0.45rem;
+    }
+
+    .mac-po-step-body {
+        padding-right: 0;
+    }
+}
 
 
 
+
+
+
+/* =========================================================================
+   MODAL KIRIM PO KE MITRA SUPPLIER (ENTERPRISE MINIMALIST)
+   ========================================================================= */
+.kirim-supplier-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(3px);
+    z-index: 1050;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+}
+
+.kirim-supplier-card {
+    background: #ffffff;
+    width: 100%;
+    max-width: 580px;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 20px 40px -12px rgba(15, 23, 42, 0.22);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.kirim-supplier-header {
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 1.15rem 1.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+}
+
+.kirim-supplier-header-main {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.kirim-supplier-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #0f172a;
+    flex-shrink: 0;
+}
+
+.kirim-supplier-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.3;
+}
+
+.kirim-supplier-subtitle {
+    margin: 0.125rem 0 0;
+    font-size: 0.75rem;
+    color: #64748b;
+}
+
+.kirim-supplier-close {
+    background: transparent;
+    border: 1px solid transparent;
+    color: #64748b;
+    cursor: pointer;
+    padding: 0.35rem;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.15s, color 0.15s;
+}
+
+.kirim-supplier-close:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.kirim-supplier-body {
+    padding: 1.35rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    max-height: calc(85vh - 130px);
+    overflow-y: auto;
+}
+
+.kirim-supplier-summary {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 0.85rem 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.kirim-supplier-summary-right {
+    text-align: right;
+}
+
+.kirim-supplier-summary-label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #64748b;
+    letter-spacing: 0.05em;
+}
+
+.kirim-supplier-summary-po {
+    font-weight: 700;
+    color: #0f172a;
+    font-size: 0.9375rem;
+    margin-top: 0.125rem;
+}
+
+.kirim-supplier-summary-supplier {
+    font-weight: 600;
+    color: #334155;
+    font-size: 0.875rem;
+    margin-top: 0.125rem;
+}
+
+.kirim-supplier-info-banner {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 8px;
+    padding: 0.75rem 0.95rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+}
+
+.kirim-supplier-info-icon {
+    color: #059669;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.kirim-supplier-info-text {
+    font-size: 0.775rem;
+    color: #166534;
+    line-height: 1.45;
+}
+
+.kirim-supplier-field {
+    display: flex;
+    flex-direction: column;
+}
+
+.kirim-supplier-label {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 0.35rem;
+}
+
+.kirim-supplier-required {
+    color: #dc2626;
+}
+
+.kirim-supplier-optional {
+    color: #64748b;
+    font-weight: 400;
+}
+
+.kirim-supplier-input,
+.kirim-supplier-textarea {
+    width: 100%;
+    padding: 0.6rem 0.85rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    color: #0f172a;
+    background: #ffffff;
+    box-sizing: border-box;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.kirim-supplier-input:focus,
+.kirim-supplier-textarea:focus {
+    outline: none;
+    border-color: #0f172a;
+    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+}
+
+.kirim-supplier-textarea {
+    resize: vertical;
+    font-family: inherit;
+    font-size: 0.85rem;
+}
+
+.kirim-supplier-hint {
+    color: #64748b;
+    font-size: 0.725rem;
+    margin-top: 0.3rem;
+    display: block;
+}
+
+.kirim-supplier-error {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #b91c1c;
+    padding: 0.65rem 0.85rem;
+    border-radius: 8px;
+    font-size: 0.8125rem;
+}
+
+.kirim-supplier-footer {
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    padding: 0.9rem 1.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.kirim-supplier-footer-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.kirim-supplier-btn-preview,
+.kirim-supplier-btn-cancel,
+.kirim-supplier-btn-submit {
+    padding: 0.55rem 1rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.kirim-supplier-btn-preview {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+}
+
+.kirim-supplier-btn-preview:hover {
+    background: #f1f5f9;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+.kirim-supplier-btn-cancel {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #475569;
+}
+
+.kirim-supplier-btn-cancel:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.kirim-supplier-btn-submit {
+    background: #0f172a;
+    border: 1px solid #0f172a;
+    color: #ffffff;
+}
+
+.kirim-supplier-btn-submit:hover:not(:disabled) {
+    background: #1e293b;
+    border-color: #1e293b;
+}
+
+.kirim-supplier-btn-submit:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+@media (max-width: 540px) {
+    .kirim-supplier-footer {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+    .kirim-supplier-footer-actions {
+        justify-content: flex-end;
+    }
+    .kirim-supplier-summary-right {
+        text-align: left;
+    }
+}

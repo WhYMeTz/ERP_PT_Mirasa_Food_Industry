@@ -92,210 +92,142 @@
                             <span style="font-size: 0.85rem; color: #334155;">{{ $po->gudang?->gudang_nm ?? '-' }}</span>
                         </td>
                         <td>
-                            {{-- BADGE STATUS & PROGRESS BAR REALISASI FISIK --}}
-                            <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                                <div>
-                                    @if ($po->status_cd == 'COMPLETED')
-                                        @if (!empty($po->closed_at))
-                                            <span class="po-status-indicator po-status-completed">
-                                                <span class="po-status-dot"></span>
-                                                <span>Selesai (Batal Sisa)</span>
-                                            </span>
-                                        @elseif ($po->isOverPo())
-                                            <span class="po-status-indicator" style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a;" title="Penerimaan melebihi pesanan sebesar +{{ number_format($po->over_po_diff_qty, 2, ',', '.') }} ({{ $pct }}%)">
-                                                <span class="po-status-dot" style="background: #f59e0b;"></span>
-                                                <span>Selesai (Over PO +{{ number_format($po->over_po_diff_qty, 0, ',', '.') }})</span>
-                                            </span>
-                                        @else
-                                            <span class="po-status-indicator po-status-completed">
-                                                <span class="po-status-dot"></span>
-                                                <span>Selesai (100%)</span>
-                                            </span>
-                                        @endif
-                                    @elseif ($po->status_cd == 'CLOSED')
-                                        <span class="po-status-indicator po-status-closed" title="Selesai dengan pembatalan sisa kuota: {{ $po->closed_reason }}">
-                                            <span class="po-status-dot"></span>
-                                            <span>Selesai (Batal Sisa)</span>
-                                        </span>
-                                    @elseif (in_array($po->status_cd, ['APPROVED', 'OPEN']))
-                                        <span class="po-status-indicator po-status-approved">
-                                            <span class="po-status-dot"></span>
-                                            <span>Disetujui</span>
-                                        </span>
-                                    @elseif ($po->status_cd == 'PARTIAL')
-                                        @if ($openReplaceQty > 0)
-                                            <span class="po-status-indicator po-status-partial-retur">
-                                                <span class="po-status-dot"></span>
-                                                <span>Masuk Sebagian &bull; Retur ({{ $pct }}%)</span>
-                                            </span>
-                                        @else
-                                            <span class="po-status-indicator po-status-partial">
-                                                <span class="po-status-dot"></span>
-                                                <span>Masuk Sebagian ({{ $pct }}%)</span>
-                                            </span>
-                                        @endif
-                                    @elseif ($po->status_cd == 'PENDING_APPROVAL')
-                                        <span class="po-status-indicator po-status-pending-approval">
-                                            <span class="po-status-dot"></span>
-                                            <span>Menunggu Approval</span>
-                                        </span>
-                                    @elseif ($po->status_cd == 'REVISION')
-                                        <span class="po-status-indicator po-status-revision">
-                                            <span class="po-status-dot"></span>
-                                            <span>Perlu Revisi Atasan</span>
-                                        </span>
-                                    @elseif ($po->status_cd == 'REJECTED')
+                            {{-- STEPPER STATUS & REALISASI FISIK --}}
+                            @php
+                                $terimaPct = (float) $pct;
+                                $qcInfo = $po->qc_status_info;
+                                $hasQcTicket = !empty($qcInfo['tested']);
+                                $isCancelledOrVoid = in_array($po->status_cd, ['CANCELLED', 'VOID'], true);
+                            @endphp
+
+                            @if ($isCancelledOrVoid)
+                                <span class="po-status-indicator po-status-cancelled">
+                                    <span class="po-status-dot"></span>
+                                    <span>Dibatalkan</span>
+                                </span>
+                            @elseif ($po->status_cd === 'REJECTED')
+                                <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+                                    <div>
                                         <span class="po-status-indicator po-status-rejected">
                                             <span class="po-status-dot"></span>
                                             <span>Ditolak Atasan</span>
                                         </span>
-                                    @elseif ($po->status_cd == 'DRAFT')
-                                        <span class="po-status-indicator po-status-draft">
-                                            <span class="po-status-dot"></span>
-                                            <span>Draft</span>
-                                        </span>
-                                    @else
-                                        <span class="po-status-indicator po-status-cancelled">
-                                            <span class="po-status-dot"></span>
-                                            <span>Dibatalkan</span>
-                                        </span>
+                                    </div>
+                                    @if (!empty($po->reject_reason))
+                                        <div class="po-memo-box po-memo-rejected" title="{{ $po->reject_reason }}">
+                                            <strong>Alasan Tolak:</strong> {{ \Illuminate\Support\Str::limit($po->reject_reason, 40) }}
+                                        </div>
                                     @endif
                                 </div>
+                            @else
+                                @php
+                                    $stepApprovalState = in_array($po->status_cd, ['APPROVED', 'OPEN', 'PARTIAL', 'COMPLETED', 'CLOSED'], true)
+                                        ? 'done'
+                                        : (in_array($po->status_cd, ['PENDING', 'PENDING_APPROVAL', 'WAITING_APPROVAL', 'REVISION'], true) ? 'active' : 'pending');
 
-                                {{-- Memo Revisi / Catatan Tolak dari Atasan --}}
-                                @if ($po->status_cd == 'REVISION' && !empty($po->reject_reason))
-                                    <div class="po-memo-box po-memo-revision" title="{{ $po->reject_reason }}">
-                                        <strong>Memo Revisi:</strong> {{ \Illuminate\Support\Str::limit($po->reject_reason, 40) }}
-                                    </div>
-                                @elseif ($po->status_cd == 'REJECTED' && !empty($po->reject_reason))
-                                    <div class="po-memo-box po-memo-rejected" title="{{ $po->reject_reason }}">
-                                        <strong>Alasan Tolak:</strong> {{ \Illuminate\Support\Str::limit($po->reject_reason, 40) }}
-                                    </div>
-                                @endif
+                                    $stepApprovalTooltip = match ($stepApprovalState) {
+                                        'done' => 'Approval: Disetujui',
+                                        'active' => $po->status_cd === 'REVISION' ? 'Approval: Perlu Revisi Atasan' : 'Approval: Menunggu Approval (' . ($po->approver?->name ?? 'Belum ditentukan') . ')',
+                                        default => 'Approval: Draft',
+                                    };
 
-                                {{-- Progress Bar Ramping & Tenang --}}
-                                <div class="po-progress-track">
-                                    <div class="po-progress-bar {{ in_array($po->status_cd, ['COMPLETED', 'CLOSED']) ? 'is-completed' : '' }}" style="width: {{ min(100, $pct) }}%;"></div>
-                                    @if ($replacePct > 0)
-                                        <div class="po-progress-bar-retur" style="width: {{ $replacePct }}%;" title="Menunggu pengganti retur: {{ fmod((float) $openReplaceQty, 1.0) === 0.0 ? number_format((float) $openReplaceQty, 0, ',', '.') : number_format((float) $openReplaceQty, 2, ',', '.') }} ({{ $replacePct }}%)"></div>
+                                    $isSent = $po->isSentToSupplier();
+                                    $stepKirimState = $isSent ? 'done' : 'pending';
+                                    $stepKirimTooltip = $isSent
+                                        ? 'Kirim Supplier: Terkirim ke ' . ($po->supplier_email_sent ?: 'supplier') . ($po->sent_to_supplier_at ? ' (' . \Carbon\Carbon::parse($po->sent_to_supplier_at)->format('d/m/Y H:i') . ')' : '')
+                                        : 'Kirim Supplier: Belum dikirim ke supplier';
+
+                                    $stepQcTerimaState = $terimaPct >= 100
+                                        ? 'done'
+                                        : (($terimaPct > 0 || $hasQcTicket) ? 'active' : 'pending');
+
+                                    $qcTooltipDetail = $hasQcTicket
+                                        ? ($qcInfo['short_label'] ?? 'QC') . ' (' . ($qcInfo['count'] ?? 0) . ' tiket)'
+                                        : 'Belum diuji QC';
+                                    $stepQcTerimaTooltip = 'QC & Terima: ' . number_format($terimaPct, 0) . '% diterima (' . number_format($totalTerima, 0) . '/' . number_format($totalPesan, 0) . ') • ' . $qcTooltipDetail;
+
+                                    $stepSelesaiState = in_array($po->status_cd, ['COMPLETED', 'CLOSED'], true) ? 'done' : 'pending';
+                                    $stepSelesaiTooltip = $stepSelesaiState === 'done'
+                                        ? ((!empty($po->closed_at) || $po->status_cd === 'CLOSED') ? 'Selesai: Ditutup (Batal Sisa)' : 'Selesai: Tuntas 100%')
+                                        : 'Selesai: Menunggu realisasi tuntas';
+
+                                    $poSteps = [
+                                        [
+                                            'label' => 'Approval',
+                                            'short_label' => 'Appr',
+                                            'icon' => 'clipboard',
+                                            'state' => $stepApprovalState,
+                                            'tooltip' => $stepApprovalTooltip,
+                                        ],
+                                        [
+                                            'label' => 'Kirim Supplier',
+                                            'short_label' => 'Kirim',
+                                            'icon' => 'mail',
+                                            'state' => $stepKirimState,
+                                            'tooltip' => $stepKirimTooltip,
+                                        ],
+                                        [
+                                            'label' => 'QC & Terima',
+                                            'short_label' => 'Terima',
+                                            'icon' => 'box',
+                                            'state' => $stepQcTerimaState,
+                                            'tooltip' => $stepQcTerimaTooltip,
+                                        ],
+                                        [
+                                            'label' => 'Selesai',
+                                            'short_label' => 'Selesai',
+                                            'icon' => 'check',
+                                            'state' => $stepSelesaiState,
+                                            'tooltip' => $stepSelesaiTooltip,
+                                        ],
+                                    ];
+
+                                    $fmtPoQty = static fn (float $val): string => rtrim(rtrim(number_format($val, 2, ',', '.'), '0'), ',');
+                                    $terimaFmt = $fmtPoQty($totalTerima);
+                                    $pesanFmt = $fmtPoQty($totalPesan);
+                                    $pctFmt = number_format($terimaPct, 0, ',', '.');
+
+                                    $poSubtext = match (true) {
+                                        $po->status_cd === 'DRAFT' => 'Draft',
+                                        in_array($po->status_cd, ['PENDING', 'PENDING_APPROVAL', 'WAITING_APPROVAL'], true) => 'Menunggu Approval',
+                                        $po->status_cd === 'REVISION' => 'Perlu Revisi',
+                                        $po->status_cd === 'CLOSED' || ($po->status_cd === 'COMPLETED' && !empty($po->closed_at)) => 'Masuk ' . $terimaFmt . ' / ' . $pesanFmt . ' (Batal Sisa)',
+                                        $po->status_cd === 'COMPLETED' && $po->isOverPo() => 'Over PO: ' . $terimaFmt . ' / ' . $pesanFmt,
+                                        $po->status_cd === 'COMPLETED' => 'Masuk ' . $terimaFmt . ' / ' . $pesanFmt . ' (100%)',
+                                        $po->status_cd === 'PARTIAL' || ($terimaPct > 0 && $terimaPct < 100) => 'Parsial: ' . $terimaFmt . ' / ' . $pesanFmt . ' (' . $pctFmt . '%)',
+                                        in_array($po->status_cd, ['APPROVED', 'OPEN'], true) && $isSent => 'Terkirim ke Supplier • ' . $terimaFmt . ' / ' . $pesanFmt,
+                                        in_array($po->status_cd, ['APPROVED', 'OPEN'], true) => 'Siap Terima • ' . $terimaFmt . ' / ' . $pesanFmt,
+                                        default => '-',
+                                    };
+                                @endphp
+
+                                <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+                                    <x-row-stepper :steps="$poSteps" :subtext="$poSubtext" />
+
+                                    @if ($po->status_cd === 'REVISION' && !empty($po->reject_reason))
+                                        <div class="po-memo-box po-memo-revision" title="{{ $po->reject_reason }}">
+                                            <strong>Memo Revisi:</strong> {{ \Illuminate\Support\Str::limit($po->reject_reason, 40) }}
+                                        </div>
                                     @endif
-                                </div>
-                                <div class="po-table-subtext">
-                                    @if ($po->status_cd == 'PENDING_APPROVAL')
-                                        Approver: <strong style="color: #475569;">{{ $po->approver?->name ?? 'Belum ditentukan' }}</strong>
-                                    @elseif ($po->status_cd == 'REJECTED')
-                                        <span title="{{ $po->reject_reason }}">Alasan: {{ \Illuminate\Support\Str::limit($po->reject_reason ?? 'Tidak ada catatan', 30) }}</span>
-                                    @elseif ($po->status_cd == 'COMPLETED')
-                                        @if (!empty($po->closed_at))
-                                            Realisasi {{ number_format($totalTerima, 0) }} / {{ number_format($totalPesan, 0) }} &bull; Sisa dibatalkan
-                                        @elseif ($po->isOverPo())
-                                            <span style="color: #b45309; font-weight: 700;">Realisasi {{ number_format($totalTerima, 0) }} / {{ number_format($totalPesan, 0) }} &bull; Lebih {{ number_format($po->over_po_diff_qty, 0) }}</span>
-                                        @else
-                                            Tuntas diterima
-                                        @endif
-                                    @elseif ($po->status_cd == 'PARTIAL')
-                                        @if ($openReplaceQty > 0)
-                                            Masuk {{ number_format($totalTerima, 0) }} / {{ number_format($totalPesan, 0) }} &bull; Sisa {{ number_format($openReplaceQty, 0, ',', '.') }} pengganti retur
-                                        @else
-                                            Masuk {{ number_format($totalTerima, 0) }} / {{ number_format($totalPesan, 0) }}
-                                        @endif
-                                    @elseif (in_array($po->status_cd, ['APPROVED', 'OPEN']))
-                                        @if ($openReplaceQty > 0)
-                                            Menunggu pengganti retur ({{ number_format($openReplaceQty, 0, ',', '.') }})
-                                        @else
-                                            Menunggu kedatangan truk
-                                        @endif
-                                    @elseif ($po->status_cd == 'CLOSED')
-                                        Realisasi {{ number_format($totalTerima, 0) }} / {{ number_format($totalPesan, 0) }} &bull; Sisa dibatalkan
-                                    @else
-                                        -
-                                    @endif
-                                </div>
 
-                                {{-- BADGE STATUS EMAIL KE SUPPLIER --}}
-                                @if ($po->isSentToSupplier())
-                                    <div style="margin-top: 2px;">
-                                        <span class="po-badge-email" title="Terkirim ke {{ $po->supplier_email_sent }} pada {{ \Carbon\Carbon::parse($po->sent_to_supplier_at)->format('d/m/Y H:i') }}">
-                                            <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                                            <span>PO Terkirim</span>
-                                        </span>
-                                    </div>
-                                @endif
-
-                                {{-- BADGE STATUS QC INBOUND --}}
-                                @php $qcInfo = $po->qc_status_info; @endphp
-                                <div style="margin-top: 3px;">
-                                    @if ($qcInfo['tested'])
+                                    @if ($po->returs->isNotEmpty())
                                         @php
-                                            $qcDotColor = '#16a34a'; // lolos
-                                            if ($qcInfo['status'] === 'DITOLAK') {
-                                                $qcDotColor = '#dc2626';
-                                            } elseif ($qcInfo['status'] === 'PARSIAL') {
-                                                $qcDotColor = '#d97706';
-                                            } elseif ($qcInfo['status'] === 'DRAFT') {
-                                                $qcDotColor = '#64748b';
-                                            }
+                                            $returCount = $po->returs->count();
+                                            $returNos = $po->returs->pluck('retur_no')->filter()->implode(', ');
+                                            $totalReturQty = (float) $po->returs->sum(fn ($r) => $r->details->sum('retur_qty'));
+                                            $returQtyFmt = fmod($totalReturQty, 1.0) === 0.0
+                                                ? number_format($totalReturQty, 0, ',', '.')
+                                                : number_format($totalReturQty, 2, ',', '.');
                                         @endphp
-                                        <span class="po-qc-pill" title="{{ $qcInfo['label'] }} ({{ $qcInfo['count'] }} Tiket Uji QC Inbound)">
-                                            <span class="po-qc-dot" style="background: {{ $qcDotColor }};"></span>
-                                            <span>{{ $qcInfo['short_label'] }} ({{ $qcInfo['count'] }})</span>
-                                        </span>
-                                    @elseif (in_array($po->status_cd, ['APPROVED', 'OPEN', 'PARTIAL']))
-                                        <span class="po-qc-pill" title="Belum ada catatan inspeksi kedatangan oleh tim QC Lapangan">
-                                            <span class="po-qc-dot" style="background: #94a3b8;"></span>
-                                            <span>Belum Diuji QC</span>
-                                        </span>
+                                        <div class="po-retur-badge-wrap">
+                                            <span class="po-badge-retur" title="No. Retur: {{ $returNos }} • Total Diretur: {{ $returQtyFmt }}">
+                                                <span class="po-retur-dot"></span>
+                                                <span>Ada Retur ({{ $returCount }})</span>
+                                            </span>
+                                        </div>
                                     @endif
                                 </div>
-
-                                {{-- BADGE STATUS RETUR PEMBELIAN --}}
-                                @if ($po->returs->isNotEmpty())
-                                    @php
-                                        $returCount = $po->returs->count();
-                                        $returNos = $po->returs->pluck('retur_no')->filter()->implode(', ');
-                                        $totalReturQty = (float) $po->returs->sum(fn ($r) => $r->details->sum('retur_qty'));
-                                        $returQtyFmt = fmod($totalReturQty, 1.0) === 0.0
-                                            ? number_format($totalReturQty, 0, ',', '.')
-                                            : number_format($totalReturQty, 2, ',', '.');
-
-                                        $replaceReturs = $po->returs->where('tindakan_cd', 'REPLACE');
-                                        $replaceStatusLabel = null;
-                                        $replaceDotColor = '#d97706';
-                                        $replaceGrnNos = '';
-                                        if ($replaceReturs->isNotEmpty()) {
-                                            $statuses = $replaceReturs->map(fn ($r) => strtoupper((string) ($r->replace_status ?: 'PENDING')));
-                                            if ($statuses->every(fn ($s) => $s === 'COMPLETED')) {
-                                                $replaceStatusLabel = 'Pengganti Lengkap';
-                                                $replaceDotColor = '#16a34a';
-                                            } elseif ($statuses->contains('PARTIAL') || $statuses->contains('COMPLETED')) {
-                                                $replaceStatusLabel = 'Pengganti Sebagian';
-                                                $replaceDotColor = '#0284c7';
-                                            } else {
-                                                $replaceStatusLabel = 'Menunggu Pengganti';
-                                                $replaceDotColor = '#d97706';
-                                            }
-                                            $replaceGrnNos = $replaceReturs
-                                                ->flatMap(fn ($r) => $r->terimaPengganti ?? collect())
-                                                ->pluck('terima_no')
-                                                ->filter()
-                                                ->unique()
-                                                ->implode(', ');
-                                        }
-                                    @endphp
-                                    <div class="po-retur-badge-wrap">
-                                        <span class="po-badge-retur" title="No. Retur: {{ $returNos }} &bull; Total Diretur: {{ $returQtyFmt }}">
-                                            <span class="po-retur-dot"></span>
-                                            <span>Ada Retur ({{ $returCount }})</span>
-                                        </span>
-                                        @if ($replaceStatusLabel)
-                                            <span class="po-badge-retur-replace" title="{{ $replaceGrnNos ? 'GRN Pengganti: ' . $replaceGrnNos : 'Status Penggantian Barang Retur' }}">
-                                                <span class="po-retur-dot" style="background: {{ $replaceDotColor }};"></span>
-                                                <span>{{ $replaceStatusLabel }}</span>
-                                            </span>
-                                        @endif
-                                    </div>
-                                @endif
-                            </div>
+                            @endif
                         </td>
                         @php
                             $nominalRow = (float) $po->total_tagihan > 0 
@@ -350,19 +282,6 @@
                                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                     <span>Form HACCP</span>
                                 </button>
-
-                                <button type="button" 
-                                        class="action-dropdown-item" 
-                                        onclick="closeAllActionDropdowns(); openAndPrintPoHaccp({{ $po->po_id }})" 
-                                        title="Cetak dokumen PO resmi (HACCP)">
-                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                                    <span>Cetak Dokumen</span>
-                                </button>
-
-                                <a href="{{ route('gudang.po.export-pdf', $po->po_id) }}" target="_blank" class="action-dropdown-item">
-                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                    <span>Cetak PDF Resmi</span>
-                                </a>
 
                                 {{-- JIKA ADA PEMBATALAN SISA: CETAK BERITA ACARA --}}
                                 @if (!empty($po->closed_at))

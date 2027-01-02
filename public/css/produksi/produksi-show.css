@@ -1289,11 +1289,22 @@ a.btn-adjust-hpp:active {
     .kop-table {
         width: 100%;
         border-collapse: collapse;
-        margin-bottom: 4px;
+        border: 1px solid #000000 !important;
+        margin-bottom: 10px;
     }
-    .kop-table > tbody > tr > td,
-    .kop-table > tr > td {
+    .kop-table > tbody > tr > td.kop-logo,
+    .kop-table > tr > td.kop-logo,
+    .kop-table > tbody > tr > td.kop-text,
+    .kop-table > tr > td.kop-text {
+        border-top: none !important;
+        border-bottom: none !important;
+        border-left: none !important;
+        border-right: 1px solid #000000 !important;
+    }
+    .kop-table > tbody > tr > td.kop-doc-control,
+    .kop-table > tr > td.kop-doc-control {
         border: none !important;
+        padding: 0 !important;
     }
     .kop-logo {
         width: 75px;
@@ -1351,17 +1362,17 @@ a.btn-adjust-hpp:active {
     .doc-control-box {
         width: 100%;
         border-collapse: collapse;
-        border: 1.5px solid #000000;
+        border: none !important;
         font-size: 7pt;
         background: #ffffff;
     }
     .doc-control-box td {
-        border: 1px solid #000000;
-        padding: 2.5px 4px;
+        border: none;
+        padding: 3px 5px;
         line-height: 1.25;
     }
     .dcb-label {
-        width: 70px;
+        width: 95px;
         font-weight: 700;
         color: #000000;
         text-align: left;

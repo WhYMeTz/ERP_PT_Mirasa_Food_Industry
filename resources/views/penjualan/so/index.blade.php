@@ -175,21 +175,23 @@
                     @endforeach
                 </select>
 
-                <input type="date"
-                       name="date_from"
-                       id="soDateFromInput"
-                       value="{{ request('date_from') }}"
-                       class="po-select-control"
-                       style="width: auto; min-width: 140px;"
-                       title="Tanggal PO Mulai">
-
-                <input type="date"
-                       name="date_to"
-                       id="soDateToInput"
-                       value="{{ request('date_to') }}"
-                       class="po-select-control"
-                       style="width: auto; min-width: 140px;"
-                       title="Tanggal PO Sampai">
+                <div class="po-date-range-group" title="Rentang Tanggal PO">
+                    <input type="date"
+                           name="date_from"
+                           id="soDateFromInput"
+                           value="{{ request('date_from') }}"
+                           class="po-date-input"
+                           title="Tanggal PO Mulai"
+                           aria-label="Tanggal PO Mulai">
+                    <span class="po-date-sep">s/d</span>
+                    <input type="date"
+                           name="date_to"
+                           id="soDateToInput"
+                           value="{{ request('date_to') }}"
+                           class="po-date-input"
+                           title="Tanggal PO Sampai"
+                           aria-label="Tanggal PO Sampai">
+                </div>
 
                 <x-btn-reset :href="route('penjualan.so.index')" id="btnSoResetFilter" auto-hide />
             </form>

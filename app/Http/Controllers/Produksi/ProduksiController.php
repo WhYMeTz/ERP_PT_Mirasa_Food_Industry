@@ -1180,7 +1180,110 @@ class ProduksiController extends Controller
     {
         $produksi = $this->produksiService->getById($id);
 
+        if (Auth::user() && !Auth::user()->isSuperAdmin() && $produksi->gudang_id && !Auth::user()->canAccessGudang((int) $produksi->gudang_id)) {
+            abort(403, 'Anda tidak memiliki hak akses untuk dokumen perusahaan/gudang ini.');
+        }
+
+        if (Auth::user() && !Auth::user()->canAccessLini($produksi->lini_id, $produksi->lini_produksi)) {
+            abort(403, 'Anda tidak memiliki hak akses untuk lini produksi dokumen ini.');
+        }
+
         return view('produksi.show', compact('produksi'));
+    }
+
+    /**
+     * Form Edit / Tambah Item Susulan pada Dokumen Hasil Produksi (Adaptif sesuai status verifikasi gudang).
+     */
+    public function edit(int $id): View|RedirectResponse
+    {
+        $produksi = $this->produksiService->getById($id);
+
+        if (Auth::user() && !Auth::user()->isSuperAdmin() && $produksi->gudang_id && !Auth::user()->canAccessGudang((int) $produksi->gudang_id)) {
+            abort(403, 'Anda tidak memiliki hak akses untuk dokumen perusahaan/gudang ini.');
+        }
+
+        if (Auth::user() && !Auth::user()->canAccessLini($produksi->lini_id, $produksi->lini_produksi)) {
+            abort(403, 'Anda tidak memiliki hak akses untuk lini produksi dokumen ini.');
+        }
+
+        if ($produksi->is_hpp_final) {
+            return redirect()->route('produksi.show', $produksi->produksi_id)
+                ->with('error', "Dokumen {$produksi->produksi_no} sudah difinalkan HPP-nya oleh Finance sehingga tidak dapat diubah.");
+        }
+
+        $existingBarangIds = $produksi->outputs->pluck('barang_id')->filter()->unique()->values()->all();
+
+        $barangHasilList = MstBarang::active()
+            ->where(function ($q) use ($existingBarangIds) {
+                $q->where(function ($sub) {
+                    $sub->whereHas('jenisBarang', fn ($j) => $j->whereIn('jenis_barang_cd', ['WIP', 'FG']))
+                        ->where(function ($c) {
+                            $c->where('barang_cd', 'LIKE', 'WIP%')
+                              ->orWhere('kategori_output_cd', 'EKSPOR')
+                              ->orWhere('barang_cd', 'LIKE', 'FG-E%');
+                        })
+                        ->where('barang_cd', 'NOT LIKE', 'FG-JB%')
+                        ->where('barang_cd', 'NOT LIKE', 'FG-MX%')
+                        ->where('barang_cd', 'NOT LIKE', 'FG-XX%')
+                        ->where('barang_cd', 'NOT LIKE', 'FG-NA%');
+                });
+                if (!empty($existingBarangIds)) {
+                    $q->orWhereIn('barang_id', $existingBarangIds);
+                }
+            })
+            ->with(['satuanDasar', 'satuanBesar'])
+            ->orderBy('barang_nm')
+            ->get();
+
+        $gradeOptions = [
+            'RILIS' => 'Rilis',
+            'KW2'   => 'KW 2',
+            'HOLD'  => 'Hold QC',
+            'AFKIR' => 'Afkir',
+        ];
+
+        return view('produksi.edit', compact('produksi', 'barangHasilList', 'gradeOptions'));
+    }
+
+    /**
+     * Simpan perubahan / penambahan item susulan pada Dokumen Hasil Produksi.
+     */
+    public function update(Request $request, int $id): RedirectResponse
+    {
+        $produksi = $this->produksiService->getById($id);
+
+        if (Auth::user() && !Auth::user()->isSuperAdmin() && $produksi->gudang_id && !Auth::user()->canAccessGudang((int) $produksi->gudang_id)) {
+            abort(403, 'Anda tidak memiliki hak akses untuk dokumen perusahaan/gudang ini.');
+        }
+
+        if (Auth::user() && !Auth::user()->canAccessLini($produksi->lini_id, $produksi->lini_produksi)) {
+            abort(403, 'Anda tidak memiliki hak akses untuk lini produksi dokumen ini.');
+        }
+
+        $validated = $request->validate([
+            'alasan_revisi'     => 'required|string|min:5|max:300',
+            'items'             => 'required|array|min:1',
+            'items.*.output_id' => 'nullable|integer',
+            'items.*.barang_id' => 'nullable|integer|exists:mst_barang,barang_id',
+            'items.*.grade_cd'  => 'nullable|string|in:RILIS,KW1,KW2,HOLD,AFKIR',
+            'items.*.qty_kg'    => 'nullable|numeric|min:0.01',
+            'items.*._delete'   => 'nullable|boolean',
+        ], [
+            'alasan_revisi.required' => 'Alasan perubahan / penambahan item wajib diisi untuk jejak audit.',
+            'alasan_revisi.min'      => 'Alasan perubahan minimal 5 karakter.',
+            'items.required'         => 'Minimal harus ada 1 item output produksi.',
+        ]);
+
+        try {
+            $actorName = Auth::user()?->karyawan?->karyawan_nm ?? (Auth::user()?->name ?? 'Operator Produksi');
+            $updated = $this->produksiService->updateOutputs($id, $validated, $actorName);
+
+            return redirect()
+                ->route('produksi.show', $updated->produksi_id)
+                ->with('success', "Output produksi {$updated->produksi_no} berhasil diperbarui. Item baru/revisi siap diverifikasi Gudang.");
+        } catch (Exception $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
     }
 
     /**

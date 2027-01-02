@@ -129,8 +129,12 @@ class QcInboundService
             ]);
         }
 
-        if (!empty($filters['allowed_gudang_ids'])) {
-            $query->whereIn('gudang_id', $filters['allowed_gudang_ids']);
+        if (array_key_exists('allowed_gudang_ids', $filters) && $filters['allowed_gudang_ids'] !== null) {
+            if (empty($filters['allowed_gudang_ids'])) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->whereIn('gudang_id', $filters['allowed_gudang_ids']);
+            }
         }
 
         return $query->paginate($perPage)->withQueryString();
@@ -139,9 +143,13 @@ class QcInboundService
     /**
      * Mengambil seluruh tiket QC yang sudah selesai dan siap ditarik oleh Admin Gudang
      */
-    public function getSiapGudangTickets(): array
+    public function getSiapGudangTickets(?array $allowedGudangIds = null): array
     {
-        $tickets = DatQcInboundHdr::with([
+        if ($allowedGudangIds !== null && empty($allowedGudangIds)) {
+            return [];
+        }
+
+        $ticketsQuery = DatQcInboundHdr::with([
             'supplier',
             'gudang',
             'po.details',
@@ -157,9 +165,13 @@ class QcInboundService
                       $pq->where('deleted_st', false)
                          ->whereIn('status_qc', ['SIAP_GUDANG', 'PASSED', 'DITERIMA_PARSIAL']);
                   });
-            })
-            ->orderBy('tgl_periksa', 'desc')
-            ->get();
+            });
+
+        if ($allowedGudangIds !== null) {
+            $ticketsQuery->whereIn('gudang_id', $allowedGudangIds);
+        }
+
+        $tickets = $ticketsQuery->orderBy('tgl_periksa', 'desc')->get();
 
         if ($tickets->isEmpty()) {
             return [];

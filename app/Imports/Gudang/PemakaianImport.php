@@ -9,6 +9,7 @@ use App\Services\Gudang\PemakaianService;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Illuminate\Http\UploadedFile;
 
@@ -124,6 +125,11 @@ class PemakaianImport
                     ->first();
         if (!$gudang) {
             throw new Exception("Gudang '{$gudangNm}' tidak ditemukan di master data.");
+        }
+
+        $user = Auth::user();
+        if ($user && !$user->isSuperAdmin() && !$user->canAccessGudang((int) $gudang->gudang_id)) {
+            throw new Exception("Anda tidak memiliki hak akses untuk mengimport pemakaian bahan dari gudang '{$gudang->gudang_nm}'.");
         }
 
         // ── Parse Tanggal ────────────────────────────────────────────

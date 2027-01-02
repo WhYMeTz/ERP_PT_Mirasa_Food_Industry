@@ -338,6 +338,9 @@ class ReturPembelianController extends Controller
 
         if ($selectedPoId) {
             $selectedPo = DatPoHdr::with(['supplier', 'details.barang.satuanDasar', 'penerimaan.details'])->find((int) $selectedPoId);
+            if ($selectedPo) {
+                $this->guardGudangAccess((int) $selectedPo->gudang_id, false, 'Anda tidak memiliki hak akses ke gudang pada PO yang dipilih.');
+            }
         }
 
         $defaultSj = '';
@@ -354,8 +357,10 @@ class ReturPembelianController extends Controller
         }
 
         $user = auth()->user();
-        $userGudangId = ($user && !$user->isSuperAdmin()) ? $user->gudang_id : null;
         $gudangList = $user ? $user->getAllowedGudangList() : collect();
+        $userGudangId = ($user && !$user->isSuperAdmin() && $gudangList->count() === 1)
+            ? (int) $gudangList->first()->gudang_id
+            : null;
         $supplierList = MstSupplier::active()
             ->with('jenisSupplier')
             ->orderBy('supplier_nm')
@@ -410,11 +415,18 @@ class ReturPembelianController extends Controller
             });
         
         // PO yang pernah menerima barang (COMPLETED atau PARTIAL)
-        $poList = DatPoHdr::with(['supplier', 'details.barang.satuanDasar'])
+        $allowedGudangIds = ($user && !$user->isSuperAdmin()) ? $user->getAllowedGudangIds() : null;
+        $poQuery = DatPoHdr::with(['supplier', 'details.barang.satuanDasar'])
             ->whereIn('status_cd', ['PARTIAL', 'COMPLETED', 'CLOSED'])
-            ->where('deleted_st', false)
-            ->orderBy('po_tgl', 'desc')
-            ->get();
+            ->where('deleted_st', false);
+        if ($allowedGudangIds !== null) {
+            if (empty($allowedGudangIds)) {
+                $poQuery->whereRaw('1 = 0');
+            } else {
+                $poQuery->whereIn('gudang_id', $allowedGudangIds);
+            }
+        }
+        $poList = $poQuery->orderBy('po_tgl', 'desc')->get();
 
         $poBillingBadges = $this->returService->resolveBillingBadgesByPoNos(
             $poList->pluck('po_no')->filter()->unique()->values()->all()
@@ -440,8 +452,12 @@ class ReturPembelianController extends Controller
 
     public function store(StoreReturRequest $request): RedirectResponse|JsonResponse
     {
+        $payload = $request->validated();
+        if ($denied = $this->guardGudangAccess((int) ($payload['gudang_id'] ?? 0), $request->wantsJson(), 'Anda tidak memiliki hak akses ke gudang yang dipilih.')) {
+            return $denied;
+        }
+
         try {
-            $payload = $request->validated();
             if ($request->hasFile('lampiran')) {
                 $payload['lampiran_file'] = $request->file('lampiran');
             }
@@ -484,8 +500,10 @@ class ReturPembelianController extends Controller
         $defaultSj = (string) ($retur->suratjalan_supplier_no ?? '');
 
         $user = auth()->user();
-        $userGudangId = ($user && !$user->isSuperAdmin()) ? $user->gudang_id : null;
         $gudangList = $user ? $user->getAllowedGudangList() : collect();
+        $userGudangId = ($user && !$user->isSuperAdmin() && $gudangList->count() === 1)
+            ? (int) $gudangList->first()->gudang_id
+            : null;
         $supplierList = MstSupplier::active()
             ->with('jenisSupplier')
             ->orderBy('supplier_nm')
@@ -540,16 +558,23 @@ class ReturPembelianController extends Controller
                 return $b;
             });
 
-        $poList = DatPoHdr::with(['supplier', 'details.barang.satuanDasar'])
+        $allowedGudangIds = ($user && !$user->isSuperAdmin()) ? $user->getAllowedGudangIds() : null;
+        $poQuery = DatPoHdr::with(['supplier', 'details.barang.satuanDasar'])
             ->where(function ($q) use ($selectedPoId) {
                 $q->whereIn('status_cd', ['PARTIAL', 'COMPLETED', 'CLOSED']);
                 if ($selectedPoId) {
                     $q->orWhere('po_id', $selectedPoId);
                 }
             })
-            ->where('deleted_st', false)
-            ->orderBy('po_tgl', 'desc')
-            ->get();
+            ->where('deleted_st', false);
+        if ($allowedGudangIds !== null) {
+            if (empty($allowedGudangIds)) {
+                $poQuery->whereRaw('1 = 0');
+            } else {
+                $poQuery->whereIn('gudang_id', $allowedGudangIds);
+            }
+        }
+        $poList = $poQuery->orderBy('po_tgl', 'desc')->get();
 
         $poBillingBadges = $this->returService->resolveBillingBadgesByPoNos(
             $poList->pluck('po_no')->filter()->unique()->values()->all()
@@ -1133,7 +1158,9 @@ class ReturPembelianController extends Controller
         }
 
         $poId = $request->filled('po_id') ? (int) $request->input('po_id') : null;
-        $returs = $this->returService->getOpenReplaceRetursForSupplier($supplierId, $poId);
+        $user = auth()->user();
+        $allowedGudangIds = ($user && !$user->isSuperAdmin()) ? $user->getAllowedGudangIds() : null;
+        $returs = $this->returService->getOpenReplaceRetursForSupplier($supplierId, $poId, $allowedGudangIds);
 
         return response()->json([
             'status' => 'success',

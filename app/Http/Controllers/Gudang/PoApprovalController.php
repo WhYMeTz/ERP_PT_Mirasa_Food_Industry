@@ -54,8 +54,21 @@ class PoApprovalController extends Controller
             $periodLabel = now()->translatedFormat('F Y');
         }
 
+        $user = Auth::user();
+        $allowedGudangIds = ($user && !$user->isSuperAdmin()) ? $user->getAllowedGudangIds() : null;
+        $applyGudangScope = function ($q) use ($allowedGudangIds) {
+            if ($allowedGudangIds !== null) {
+                if (empty($allowedGudangIds)) {
+                    $q->whereRaw('1 = 0');
+                } else {
+                    $q->whereIn('gudang_id', $allowedGudangIds);
+                }
+            }
+            return $q;
+        };
+
         // Statistik KPI Utama (Live Data dari Database) - Optimized with single query
-        $baseQuery = $applyPeriod(DatPoHdr::where('deleted_st', false));
+        $baseQuery = $applyGudangScope($applyPeriod(DatPoHdr::where('deleted_st', false)));
         
         $stats = $baseQuery->selectRaw("
             COUNT(*) as total_count,
@@ -74,8 +87,10 @@ class PoApprovalController extends Controller
         $completedCount = (int) ($stats->completed_count ?? 0);
 
         // Approved this month stats
-        $monthQuery = DatPoHdr::where('deleted_st', false)
-            ->whereIn('status_cd', ['APPROVED', 'COMPLETED', 'PARTIAL', 'ORDERED']);
+        $monthQuery = $applyGudangScope(
+            DatPoHdr::where('deleted_st', false)
+                ->whereIn('status_cd', ['APPROVED', 'COMPLETED', 'PARTIAL', 'ORDERED'])
+        );
         if ($periodActive) {
             $applyPeriod($monthQuery);
         } else {
@@ -90,7 +105,7 @@ class PoApprovalController extends Controller
         $approvedThisMonthRp = (float) ($monthStats->total_rp ?? 0);
 
         // Antrean PO dengan eager loading optimized
-        $query = DatPoHdr::with([
+        $query = $applyGudangScope(DatPoHdr::with([
             'supplier:supplier_id,supplier_nm,supplier_cd,email,alamat_txt',
             'approver:id,name,email',
             'details' => function($q) {
@@ -99,7 +114,7 @@ class PoApprovalController extends Controller
                 $q->select('po_id', 'barang_id', 'pesan_qty', 'harga_nominal', 'subtotal_tagihan')
                   ->with('barang:barang_id,barang_nm,barang_cd,jenis_barang_id');
             }
-        ])->where('deleted_st', false);
+        ])->where('deleted_st', false));
 
         if ($statusFilter === 'PENDING_APPROVAL') {
             $query->where('status_cd', 'PENDING_APPROVAL');
@@ -752,6 +767,11 @@ class PoApprovalController extends Controller
             'details.pajak',
             'revisiLog'
         ])->findOrFail($id);
+
+        $user = Auth::user();
+        if ($user && !$user->isSuperAdmin() && !$user->canAccessGudang((int) $po->gudang_id)) {
+            abort(403, 'Anda tidak memiliki akses untuk meninjau Purchase Order pada gudang/entitas ini.');
+        }
 
         // Ambil stok riil gudang saat ini untuk setiap item komoditas
         $gudangId = $po->gudang_id;

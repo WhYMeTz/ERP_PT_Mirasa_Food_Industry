@@ -232,12 +232,26 @@ class PoController extends Controller
         );
     }
 
+    private function guardGudangAccess(?int $gudangId): void
+    {
+        $user = Auth::user();
+        if ($user && !$user->isSuperAdmin()) {
+            if (!$gudangId || !$user->canAccessGudang((int) $gudangId)) {
+                abort(403, 'Anda tidak memiliki akses untuk gudang/entitas pada dokumen Purchase Order ini.');
+            }
+        }
+    }
+
     public function create(Request $request): View
     {
         $user = Auth::user();
         $master = $this->getPoFormMasterData();
         $allowedGudangIds = $user ? $user->getAllowedGudangIds() : [];
-        $nextPoNo = $this->codeGenerator->generatePoNo();
+        $defaultGudangId = $user?->gudang_id ?: ($allowedGudangIds[0] ?? null);
+        if ($defaultGudangId && $user && !$user->isSuperAdmin() && !$user->canAccessGudang((int) $defaultGudangId)) {
+            $defaultGudangId = $allowedGudangIds[0] ?? null;
+        }
+        $nextPoNo = $this->codeGenerator->generatePoNo(null, null, $defaultGudangId);
 
         // Cek penugasan lokasi gudang akun user yang login
         $assignedGudangId = count($allowedGudangIds) === 1 ? $allowedGudangIds[0] : null;
@@ -253,6 +267,9 @@ class PoController extends Controller
             $duplicatePo = DatPoHdr::with(['supplier', 'details.barang.satuanDasar'])
                 ->where('deleted_st', false)
                 ->find($duplicateFromId);
+            if ($duplicatePo) {
+                $this->guardGudangAccess((int) $duplicatePo->gudang_id);
+            }
         }
 
         $po = null;
@@ -273,15 +290,10 @@ class PoController extends Controller
 
     public function store(StorePoRequest $request): RedirectResponse|JsonResponse
     {
+        $data = $request->validated();
+        $this->guardGudangAccess((int) ($data['gudang_id'] ?? 0));
+
         try {
-            $data = $request->validated();
-
-            // Kunci gudang ke user jika ada penugasan default
-            $user = Auth::user();
-            if (!empty($user?->gudang_id) && !$user?->isSuperAdmin()) {
-                $data['gudang_id'] = $user->gudang_id;
-            }
-
             $result = $this->poService->store($data);
 
             if ($result instanceof \Illuminate\Support\Collection) {
@@ -322,6 +334,7 @@ class PoController extends Controller
     public function show(Request $request, int $id): View|JsonResponse
     {
         $po = $this->poService->getById($id);
+        $this->guardGudangAccess((int) $po->gudang_id);
 
         if ($request->wantsJson()) {
             $user = Auth::user();
@@ -574,6 +587,9 @@ class PoController extends Controller
 
     public function cancel(Request $request, int $id): RedirectResponse|JsonResponse
     {
+        $poCheck = DatPoHdr::findOrFail($id);
+        $this->guardGudangAccess((int) $poCheck->gudang_id);
+
         try {
             $reason = $request->input('alasan_batal', 'Dibatalkan oleh pengguna.');
             $po = $this->poService->cancel($id, $reason);
@@ -601,6 +617,9 @@ class PoController extends Controller
             'closed_reason.required' => 'Alasan pembatalan sisa kuota PO wajib diisi.',
             'closed_reason.min'      => 'Alasan pembatalan minimal 5 karakter.',
         ]);
+
+        $poCheck = DatPoHdr::findOrFail($id);
+        $this->guardGudangAccess((int) $poCheck->gudang_id);
 
         try {
             $user = Auth::user();
@@ -631,6 +650,7 @@ class PoController extends Controller
     public function exportPdf(int $id): \Illuminate\Http\Response
     {
         $po = $this->poService->getById($id);
+        $this->guardGudangAccess((int) $po->gudang_id);
 
         $logoPath = public_path('images/logo.png');
         $logoBase64 = null;
@@ -660,6 +680,7 @@ class PoController extends Controller
     public function beritaAcara(int $id): View
     {
         $po = $this->poService->getById($id);
+        $this->guardGudangAccess((int) $po->gudang_id);
         $po->loadMissing(['supplier', 'gudang', 'details.barang.satuanDasar']);
         return view('gudang.po.berita_acara', compact('po'));
     }
@@ -671,6 +692,7 @@ class PoController extends Controller
     {
         $user = Auth::user();
         $po = $this->poService->getById($id);
+        $this->guardGudangAccess((int) $po->gudang_id);
 
         // Hanya status final (COMPLETED, CLOSED, CANCELLED) yang tidak dapat diedit sama sekali (kecuali Super Admin)
         if (in_array($po->status_cd, ['COMPLETED', 'CLOSED', 'CANCELLED']) && !$user?->isSuperAdmin()) {
@@ -742,10 +764,13 @@ class PoController extends Controller
             'gudang_id.required'       => 'Gudang tujuan wajib dipilih.',
         ]);
 
+        $oldPo = DatPoHdr::select('po_id', 'gudang_id', 'status_cd')->findOrFail($id);
+        $this->guardGudangAccess((int) $oldPo->gudang_id);
+        $this->guardGudangAccess((int) $request->input('gudang_id'));
+
         try {
             $data = $request->all();
-            $oldPo = DatPoHdr::select('status_cd')->find($id);
-            $initialStatus = $oldPo?->status_cd;
+            $initialStatus = $oldPo->status_cd;
 
             $po = $this->poService->update($id, $data);
 
@@ -791,8 +816,10 @@ class PoController extends Controller
      */
     public function destroy(Request $request, int $id): RedirectResponse|JsonResponse
     {
+        $po = DatPoHdr::findOrFail($id);
+        $this->guardGudangAccess((int) $po->gudang_id);
+
         try {
-            $po = DatPoHdr::findOrFail($id);
             $poNo = $po->po_no;
 
             $this->poService->delete($id);

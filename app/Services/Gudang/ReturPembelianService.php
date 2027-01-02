@@ -3110,12 +3110,16 @@ class ReturPembelianService
     /**
      * Mengambil daftar retur REPLACE terbuka (OPEN / PARTIAL) untuk supplier tertentu (dan opsional PO tertentu).
      */
-    public function getOpenReplaceRetursForSupplier(int $supplierId, ?int $poId = null): array
+    public function getOpenReplaceRetursForSupplier(int $supplierId, ?int $poId = null, ?array $allowedGudangIds = null): array
     {
         if (
             !Schema::hasColumn('dat_retur_hdr', 'replace_status')
             || !Schema::hasColumn('dat_retur_dtl', 'replace_qty_received')
         ) {
+            return [];
+        }
+
+        if ($allowedGudangIds !== null && empty($allowedGudangIds)) {
             return [];
         }
 
@@ -3132,6 +3136,10 @@ class ReturPembelianService
             ->where('status_cd', 'COMPLETED')
             ->where('tindakan_cd', 'REPLACE')
             ->whereIn('replace_status', ['OPEN', 'PARTIAL']);
+
+        if ($allowedGudangIds !== null) {
+            $query->whereIn('gudang_id', $allowedGudangIds);
+        }
 
         if ($poId !== null && $poId > 0) {
             $query->where('po_id', $poId);

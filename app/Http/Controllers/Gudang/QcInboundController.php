@@ -24,6 +24,35 @@ class QcInboundController extends Controller
         protected QcInboundService $qcService
     ) {}
 
+    private function guardGudangAccess(?int $gudangId, bool $forceJson = false): ?JsonResponse
+    {
+        $user = Auth::user();
+        if ($user && !$user->isSuperAdmin()) {
+            if (!$gudangId || !$user->canAccessGudang((int) $gudangId)) {
+                if ($forceJson || request()->wantsJson() || request()->expectsJson()) {
+                    return response()->json([
+                        'status'  => 'error',
+                        'message' => 'Anda tidak memiliki akses ke gudang/entitas pada tiket QC ini.',
+                    ], 403);
+                }
+                abort(403, 'Anda tidak memiliki akses ke gudang/entitas pada tiket QC ini.');
+            }
+        }
+        return null;
+    }
+
+    private function applyGudangScope($query, ?array $allowedGudangIds)
+    {
+        if ($allowedGudangIds !== null) {
+            if (empty($allowedGudangIds)) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->whereIn('gudang_id', $allowedGudangIds);
+            }
+        }
+        return $query;
+    }
+
     /**
      * Menampilkan daftar tiket inspeksi QC bahan masuk
      * Otomatis memisahkan Tampilan Lapangan Mobile vs Web Admin Gudang Desktop
@@ -31,7 +60,7 @@ class QcInboundController extends Controller
     public function index(Request $request): View|JsonResponse|RedirectResponse
     {
         $user = Auth::user();
-        $allowedGudangIds = !$user->isSuperAdmin() ? $user->getAllowedGudangIds() : [];
+        $allowedGudangIds = ($user && !$user->isSuperAdmin()) ? $user->getAllowedGudangIds() : null;
 
         $filters = [
             'search'             => $request->input('search'),
@@ -96,12 +125,13 @@ class QcInboundController extends Controller
         }
 
         // Metrik Statistik Operasional Gudang & QC Inbound (Khusus Web Admin Desktop, difilter hak akses perusahaan)
-        $baseMetrics = \App\Models\Gudang\DatQcInboundHdr::where('deleted_st', false)
-            ->when(!empty($allowedGudangIds), fn($q) => $q->whereIn('gudang_id', $allowedGudangIds))
-            ->where(function ($q) {
-                $q->whereNull('parent_qc_id')
-                  ->orWhereDoesntHave('parentQc');
-            });
+        $baseMetrics = $this->applyGudangScope(
+            \App\Models\Gudang\DatQcInboundHdr::where('deleted_st', false),
+            $allowedGudangIds
+        )->where(function ($q) {
+            $q->whereNull('parent_qc_id')
+              ->orWhereDoesntHave('parentQc');
+        });
 
         $countSiap = (clone $baseMetrics)->where('status_qc', 'SIAP_GUDANG')->count();
         $countMenungguUji2 = (clone $baseMetrics)->where('kategori_barang', 'SINGKONG')
@@ -133,7 +163,10 @@ class QcInboundController extends Controller
                    ->orWhereDoesntHave('pengujian2List', fn($pq) => $pq->whereIn('status_qc', ['DITERIMA_GUDANG', 'SIAP_GUDANG']));
             })->count();
 
-        $qcPendingBadge = DatQcInboundHdr::where('deleted_st', false)
+        $qcPendingBadge = $this->applyGudangScope(
+            DatQcInboundHdr::where('deleted_st', false),
+            $allowedGudangIds
+        )
             ->where(fn ($q) => $q->whereIn('status_qc', ['SIAP_GUDANG', 'PASSED'])->orWhere('status_uji_goreng', 'MENUNGGU_LAB'))
             ->count();
 
@@ -226,14 +259,14 @@ class QcInboundController extends Controller
             ->get();
 
         // PO aktif yang siap diterima (APPROVED atau PARTIAL) yang sesuai dengan akses perusahaan akun
-        $allowedGudangIds = $user->getAllowedGudangIds();
+        $allowedGudangIds = ($user && !$user->isSuperAdmin()) ? $user->getAllowedGudangIds() : null;
         $selectedPoId = $request->input('po_id');
-        $pos = DatPoHdr::with(['supplier', 'details.barang', 'details.qcDetails.header', 'details.returDetails.header'])
-            ->where('deleted_st', false)
-            ->whereIn('status_cd', ['APPROVED', 'PARTIAL'])
-            ->when(!$user->isSuperAdmin(), function($q) use ($allowedGudangIds) {
-                $q->whereIn('gudang_id', $allowedGudangIds);
-            })
+        $pos = $this->applyGudangScope(
+            DatPoHdr::with(['supplier', 'details.barang', 'details.qcDetails.header', 'details.returDetails.header'])
+                ->where('deleted_st', false)
+                ->whereIn('status_cd', ['APPROVED', 'PARTIAL']),
+            $allowedGudangIds
+        )
             ->orderBy('po_tgl', 'desc')
             ->orderBy('po_id', 'desc')
             ->get()
@@ -263,6 +296,9 @@ class QcInboundController extends Controller
                 'details.barang',
                 'terima.details'
             ])->where('deleted_st', false)->find($request->input('parent_qc_id'));
+            if ($parentQc) {
+                $this->guardGudangAccess((int) $parentQc->gudang_id);
+            }
         }
 
         // Ambil daftar kedatangan Pengujian 1 yang belum selesai Pengujian 2 (maksimal 3 hari terakhir)
@@ -273,14 +309,16 @@ class QcInboundController extends Controller
             ->unique()
             ->toArray();
 
-        $pendingPengujian1 = DatQcInboundHdr::with(['supplier', 'po', 'details.barang'])
-            ->where('deleted_st', false)
-            ->where('kategori_barang', 'SINGKONG')
-            ->where('tahap_uji', 'PENGUJIAN_1')
-            ->whereIn('status_qc', ['SIAP_GUDANG', 'DITERIMA_GUDANG'])
-            ->whereNotIn('qc_id', $testedParentIds)
-            ->where('created_at', '>=', now()->subDays(3))
-            ->when(!empty($allowedGudangIds), fn($q) => $q->whereIn('gudang_id', $allowedGudangIds))
+        $pendingPengujian1 = $this->applyGudangScope(
+            DatQcInboundHdr::with(['supplier', 'po', 'details.barang'])
+                ->where('deleted_st', false)
+                ->where('kategori_barang', 'SINGKONG')
+                ->where('tahap_uji', 'PENGUJIAN_1')
+                ->whereIn('status_qc', ['SIAP_GUDANG', 'DITERIMA_GUDANG'])
+                ->whereNotIn('qc_id', $testedParentIds)
+                ->where('created_at', '>=', now()->subDays(3)),
+            $allowedGudangIds
+        )
             ->orderBy('created_at', 'desc')
             ->take(20)
             ->get()
@@ -313,16 +351,18 @@ class QcInboundController extends Controller
         $defaultTahap = $request->input('tahap') == 2 || $parentQc ? 'PENGUJIAN_2' : 'PENGUJIAN_1';
 
         // Hitung stok riil Singkong di gudang untuk Grade A dan Grade B
-        $stokSingkongA = (float) DatStokBatch::where('deleted_st', false)
-            ->where('sisa_qty', '>', 0)
-            ->when(!empty($allowedGudangIds), fn($q) => $q->whereIn('gudang_id', $allowedGudangIds))
+        $stokSingkongA = (float) $this->applyGudangScope(
+            DatStokBatch::where('deleted_st', false)->where('sisa_qty', '>', 0),
+            $allowedGudangIds
+        )
             ->whereHas('barang', fn($b) => $b->where('barang_cd', 'like', 'BB-SK%'))
             ->where('grade_cd', 'A')
             ->sum('sisa_qty');
 
-        $stokSingkongB = (float) DatStokBatch::where('deleted_st', false)
-            ->where('sisa_qty', '>', 0)
-            ->when(!empty($allowedGudangIds), fn($q) => $q->whereIn('gudang_id', $allowedGudangIds))
+        $stokSingkongB = (float) $this->applyGudangScope(
+            DatStokBatch::where('deleted_st', false)->where('sisa_qty', '>', 0),
+            $allowedGudangIds
+        )
             ->whereHas('barang', fn($b) => $b->where('barang_cd', 'like', 'BB-SK%'))
             ->where('grade_cd', 'B')
             ->sum('sisa_qty');
@@ -330,28 +370,33 @@ class QcInboundController extends Controller
         $stokSingkongTotal = $stokSingkongA + $stokSingkongB;
 
         // Hitung stok riil Minyak Goreng di gudang (Minyak Sawit, Kelapa & Total)
-        $stokMinyakSawit = (float) DatStokBatch::where('deleted_st', false)
-            ->where('sisa_qty', '>', 0)
-            ->when(!empty($allowedGudangIds), fn($q) => $q->whereIn('gudang_id', $allowedGudangIds))
+        $stokMinyakSawit = (float) $this->applyGudangScope(
+            DatStokBatch::where('deleted_st', false)->where('sisa_qty', '>', 0),
+            $allowedGudangIds
+        )
             ->whereHas('barang', fn($b) => $b->where('barang_nm', 'ilike', '%MINYAK SAWIT%')->orWhere('barang_cd', 'MSW00G-BP2'))
             ->sum('sisa_qty');
 
-        $stokMinyakKelapa = (float) DatStokBatch::where('deleted_st', false)
-            ->where('sisa_qty', '>', 0)
-            ->when(!empty($allowedGudangIds), fn($q) => $q->whereIn('gudang_id', $allowedGudangIds))
+        $stokMinyakKelapa = (float) $this->applyGudangScope(
+            DatStokBatch::where('deleted_st', false)->where('sisa_qty', '>', 0),
+            $allowedGudangIds
+        )
             ->whereHas('barang', fn($b) => $b->where('barang_nm', 'ilike', '%MINYAK KELAPA%')->orWhere('barang_cd', 'MKP00G-BP1'))
             ->sum('sisa_qty');
 
-        $stokMinyakTotal = (float) DatStokBatch::where('deleted_st', false)
-            ->where('sisa_qty', '>', 0)
-            ->when(!empty($allowedGudangIds), fn($q) => $q->whereIn('gudang_id', $allowedGudangIds))
+        $stokMinyakTotal = (float) $this->applyGudangScope(
+            DatStokBatch::where('deleted_st', false)->where('sisa_qty', '>', 0),
+            $allowedGudangIds
+        )
             ->whereHas('barang', fn($b) => $b->where('barang_nm', 'ilike', '%MINYAK%'))
             ->sum('sisa_qty');
 
-        $stokMinyakBatches = DatStokBatch::with(['barang.satuanDasar', 'gudang'])
-            ->where('deleted_st', false)
-            ->where('sisa_qty', '>', 0)
-            ->when(!empty($allowedGudangIds), fn($q) => $q->whereIn('gudang_id', $allowedGudangIds))
+        $stokMinyakBatches = $this->applyGudangScope(
+            DatStokBatch::with(['barang.satuanDasar', 'gudang'])
+                ->where('deleted_st', false)
+                ->where('sisa_qty', '>', 0),
+            $allowedGudangIds
+        )
             ->whereHas('barang', fn($b) => $b->where('barang_nm', 'ilike', '%MINYAK%'))
             ->orderBy('expired_tgl', 'asc')
             ->get();
@@ -653,6 +698,14 @@ class QcInboundController extends Controller
             'fryer_rasa.required' => 'Hasil uji rasa singkong wajib ditentukan.',
         ]);
 
+        $this->guardGudangAccess((int) $request->input('gudang_id'));
+        if ($request->filled('parent_qc_id')) {
+            $parentQcCheck = DatQcInboundHdr::where('deleted_st', false)->find((int) $request->input('parent_qc_id'));
+            if ($parentQcCheck) {
+                $this->guardGudangAccess((int) $parentQcCheck->gudang_id);
+            }
+        }
+
         try {
             $user = Auth::user();
             $qc = $this->qcService->storePengujian2($request->all(), $user);
@@ -680,6 +733,13 @@ class QcInboundController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $this->validateQcPayload($request);
+        $this->guardGudangAccess((int) $request->input('gudang_id'));
+        if ($request->filled('parent_qc_id')) {
+            $parentQcCheck = DatQcInboundHdr::where('deleted_st', false)->find((int) $request->input('parent_qc_id'));
+            if ($parentQcCheck) {
+                $this->guardGudangAccess((int) $parentQcCheck->gudang_id);
+            }
+        }
 
         try {
             $user = Auth::user();
@@ -723,6 +783,8 @@ class QcInboundController extends Controller
             'pengujian2List.details.barang.satuanDasar',
         ])->where('deleted_st', false)->findOrFail($id);
 
+        $this->guardGudangAccess((int) $qc->gudang_id);
+
         $user = Auth::user();
         $isMobileReq = $request->input('view') === 'mobile' || ($user?->isQc() && !$user?->isSuperAdmin() && !$user?->isGudang() && $request->input('view') !== 'desktop');
 
@@ -763,6 +825,8 @@ class QcInboundController extends Controller
             'terima',
         ])->where('deleted_st', false)->findOrFail($id);
 
+        $this->guardGudangAccess((int) $qc->gudang_id);
+
         return view('gudang.qc.web.berita_acara', compact('qc'));
     }
 
@@ -786,6 +850,8 @@ class QcInboundController extends Controller
             'pengujian2List.details.barang.satuanDasar',
             'pengujian2List.supplier',
         ])->where('deleted_st', false)->findOrFail($id);
+
+        $this->guardGudangAccess((int) $qc->gudang_id);
 
         $user = Auth::user();
         if ($qc->terima && !$user->isSuperAdmin() && !$user->isGudang()) {
@@ -868,16 +934,19 @@ class QcInboundController extends Controller
         }
 
         // Hitung stok riil Singkong di gudang untuk Grade A dan Grade B jika komoditas Singkong
-        $stokSingkongA = (float) DatStokBatch::where('deleted_st', false)
-            ->where('sisa_qty', '>', 0)
-            ->when(!empty($allowedGudangIds), fn($q) => $q->whereIn('gudang_id', $allowedGudangIds))
+        $allowedGudangScope = ($user && !$user->isSuperAdmin()) ? $allowedGudangIds : null;
+        $stokSingkongA = (float) $this->applyGudangScope(
+            DatStokBatch::where('deleted_st', false)->where('sisa_qty', '>', 0),
+            $allowedGudangScope
+        )
             ->whereHas('barang', fn($b) => $b->where('barang_cd', 'like', 'BB-SK%'))
             ->where('grade_cd', 'A')
             ->sum('sisa_qty');
 
-        $stokSingkongB = (float) DatStokBatch::where('deleted_st', false)
-            ->where('sisa_qty', '>', 0)
-            ->when(!empty($allowedGudangIds), fn($q) => $q->whereIn('gudang_id', $allowedGudangIds))
+        $stokSingkongB = (float) $this->applyGudangScope(
+            DatStokBatch::where('deleted_st', false)->where('sisa_qty', '>', 0),
+            $allowedGudangScope
+        )
             ->whereHas('barang', fn($b) => $b->where('barang_cd', 'like', 'BB-SK%'))
             ->where('grade_cd', 'B')
             ->sum('sisa_qty');
@@ -945,9 +1014,11 @@ class QcInboundController extends Controller
     public function update(Request $request, int $id): RedirectResponse
     {
         $this->validateQcPayload($request);
+        $qc = \App\Models\Gudang\DatQcInboundHdr::where('deleted_st', false)->findOrFail($id);
+        $this->guardGudangAccess((int) $qc->gudang_id);
+        $this->guardGudangAccess((int) $request->input('gudang_id'));
 
         try {
-            $qc = \App\Models\Gudang\DatQcInboundHdr::where('deleted_st', false)->findOrFail($id);
             $user = Auth::user();
 
             $isMobileReq = $request->input('view') === 'mobile' || ($user?->isQc() && !$user?->isSuperAdmin() && !$user?->isGudang());
@@ -1024,8 +1095,10 @@ class QcInboundController extends Controller
      */
     public function destroy(int $id): RedirectResponse
     {
+        $qc = \App\Models\Gudang\DatQcInboundHdr::where('deleted_st', false)->findOrFail($id);
+        $this->guardGudangAccess((int) $qc->gudang_id);
+
         try {
-            $qc = \App\Models\Gudang\DatQcInboundHdr::where('deleted_st', false)->findOrFail($id);
             $user = Auth::user();
 
             $isMobile = request('view') === 'mobile';
@@ -1053,6 +1126,9 @@ class QcInboundController extends Controller
      */
     public function updateUjiGoreng(Request $request, int $id): RedirectResponse
     {
+        $qc = \App\Models\Gudang\DatQcInboundHdr::where('deleted_st', false)->findOrFail($id);
+        $this->guardGudangAccess((int) $qc->gudang_id);
+
         try {
             $user = Auth::user();
             $this->qcService->updateUjiGoreng($id, $request->all(), $user);
@@ -1070,7 +1146,9 @@ class QcInboundController extends Controller
      */
     public function getSiapGudang(): JsonResponse
     {
-        $tickets = $this->qcService->getSiapGudangTickets();
+        $user = Auth::user();
+        $allowedGudangIds = ($user && !$user->isSuperAdmin()) ? $user->getAllowedGudangIds() : null;
+        $tickets = $this->qcService->getSiapGudangTickets($allowedGudangIds);
         return response()->json([
             'status'  => 'success',
             'tickets' => $tickets,
@@ -1082,6 +1160,17 @@ class QcInboundController extends Controller
      */
     public function getTicketData(int $id): JsonResponse
     {
+        $qc = DatQcInboundHdr::where('deleted_st', false)->find($id);
+        if (!$qc) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Tiket QC tidak ditemukan.',
+            ], 404);
+        }
+        if ($denied = $this->guardGudangAccess((int) $qc->gudang_id, true)) {
+            return $denied;
+        }
+
         try {
             $data = $this->qcService->getTicketData($id);
             return response()->json([

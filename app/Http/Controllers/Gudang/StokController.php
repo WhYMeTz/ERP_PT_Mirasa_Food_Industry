@@ -662,23 +662,10 @@ class StokController extends Controller
     {
         $barangId = $request->input('barang_id') ? (int) $request->input('barang_id') : null;
         $user = auth()->user();
+        $allowedGudangIds = ($user && !$user->isSuperAdmin()) ? $user->getAllowedGudangIds() : null;
 
-        if ($user && !$user->isSuperAdmin()) {
-            $allowedGudangIds = $user->getAllowedGudangIds();
-
-            $batchQuery = DatStokBatch::where('batch_no', $batchNo)->where('deleted_st', false);
-            if ($barangId) {
-                $batchQuery->where('barang_id', $barangId);
-            }
-            $batchGudangIds = $batchQuery->pluck('gudang_id')->unique()->map(fn($id) => (int) $id)->all();
-
-            if (empty($batchGudangIds)) {
-                $ledgerQuery = DatStokLedger::where('batch_no', $batchNo)->where('deleted_st', false);
-                if ($barangId) {
-                    $ledgerQuery->where('barang_id', $barangId);
-                }
-                $batchGudangIds = $ledgerQuery->pluck('gudang_id')->unique()->map(fn($id) => (int) $id)->all();
-            }
+        if ($allowedGudangIds !== null) {
+            $batchGudangIds = $this->stokService->resolveBatchGudangIds($batchNo, $barangId);
 
             if (!empty($batchGudangIds) && empty(array_intersect($batchGudangIds, $allowedGudangIds))) {
                 return response()->json([
@@ -688,7 +675,7 @@ class StokController extends Controller
             }
         }
 
-        $data = $this->stokService->getBatchTraceability($batchNo, $barangId);
+        $data = $this->stokService->getBatchTraceability($batchNo, $barangId, $allowedGudangIds);
         return response()->json($data);
     }
 

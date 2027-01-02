@@ -170,47 +170,45 @@
     {{-- 100% Mengikuti Standar Format BPPB / LPB (pdf_dokumen.blade.php)  --}}
     {{-- ═════════════════════════════════════════════════════════════════ --}}
     <div class="print-only">
-        {{-- KOP RESMI HACCP / ISO PT MIRASA FOOD INDUSTRY --}}
-        <table class="kop-table" style="width: 100%; border-collapse: collapse; margin-bottom: 4px;">
+        {{-- KOP RESMI HACCP / ISO PT MIRASA FOOD INDUSTRY (TABEL BERBINGKAI PENUH) --}}
+        <table class="kop-table" style="width: 100%; border-collapse: collapse; border: 1px solid #000000; margin-bottom: 10px; background: #ffffff;">
             <tr>
-                <td class="kop-logo" style="width: 75px; vertical-align: middle; text-align: center; padding-right: 12px;">
+                <td class="kop-logo" style="width: 82px; vertical-align: middle; text-align: center; padding: 6px 8px; border-right: 1px solid #000000;">
                     <img src="{{ asset('images/logo.png') }}" alt="Logo Cap Payung" style="width: 48px; height: auto; display: block; margin: 0 auto 3px auto;">
                     <div class="kop-slogan" style="font-family: Arial, Helvetica, sans-serif; font-size: 5pt; font-weight: 800; color: #dc2626; letter-spacing: 0.3px; text-align: center; white-space: nowrap;">ENAK &bull; GURIH &bull; LEZAT</div>
                 </td>
-                <td class="kop-text" style="vertical-align: middle; text-align: left; padding: 0;">
+                <td class="kop-text" style="vertical-align: middle; text-align: left; padding: 6px 12px; border-right: 1px solid #000000;">
                     <div class="kop-company" style="font-size: 13pt; font-weight: 800; color: #000000; letter-spacing: 0.5px; font-family: 'Arial', sans-serif; line-height: 1.25; margin-bottom: 2px;">PT. MIRASA FOOD INDUSTRY</div>
                     <div class="kop-sub-industry" style="font-size: 7.5pt; font-weight: 700; color: #0f172a; line-height: 1.25; margin-bottom: 1px;">Pabrik Pengolahan Aneka Keripik Singkong &amp; Makanan Ringan</div>
                     <div class="kop-address" style="font-size: 7pt; color: #334155; line-height: 1.25; margin-bottom: 1px;">Jl. Menur No. 2, Ambartawang, Mungkid, Magelang, Jawa Tengah 56512</div>
                     <div class="kop-contact" style="font-size: 6.8pt; color: #475569; line-height: 1.25;">Telp: (0293) 3288554, 3288556 &bull; Email: mirasa_food@yahoo.co.id</div>
                 </td>
-                <td class="kop-doc-control" style="width: 250px; text-align: right; vertical-align: middle;">
-                    <table class="doc-control-box" style="width: 100%; border: 1.5px solid #000000; border-collapse: collapse; font-size: 7pt; background: #ffffff;">
+                <td class="kop-doc-control" style="width: 245px; padding: 0; vertical-align: stretch;">
+                    <table class="doc-control-box" style="width: 100%; height: 100%; border-collapse: collapse; font-size: 7pt; background: #ffffff;">
                         <tr>
-                            <td class="dcb-label" style="border: 1px solid #000000; padding: 2.5px 5px; width: 70px; font-weight: 700; color: #000000; background: #f8fafc; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
-                            <td class="dcb-sep" style="border: 1px solid #000000; padding: 2.5px 0; width: 8px; text-align: center; font-weight: bold; background: #f8fafc; font-size: 6.8pt;">:</td>
-                            <td class="dcb-val" style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; font-size: 6.8pt; font-family: monospace; font-weight: bold; white-space: nowrap;">&nbsp;</td>
+                            <td class="dcb-label" style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; padding: 3px 6px; width: 95px; font-weight: 700; color: #000000; background: #f8fafc; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
+                            <td class="dcb-sep" style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; padding: 3px 0; width: 10px; text-align: center; font-weight: bold; background: #f8fafc; font-size: 6.8pt;">:</td>
+                            <td class="dcb-val" style="border-bottom: 1px solid #000000; padding: 3px 6px; color: #000000; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
                         </tr>
                         <tr>
-                            <td class="dcb-label" style="border: 1px solid #000000; padding: 2.5px 5px; font-weight: 700; color: #000000; background: #f8fafc; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
-                            <td class="dcb-sep" style="border: 1px solid #000000; padding: 2.5px 0; text-align: center; font-weight: bold; background: #f8fafc; font-size: 6.8pt;">:</td>
-                            <td class="dcb-val" style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
+                            <td class="dcb-label" style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; padding: 3px 6px; font-weight: 700; color: #000000; background: #f8fafc; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
+                            <td class="dcb-sep" style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; padding: 3px 0; text-align: center; font-weight: bold; background: #f8fafc; font-size: 6.8pt;">:</td>
+                            <td class="dcb-val" style="border-bottom: 1px solid #000000; padding: 3px 6px; color: #000000; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
                         </tr>
                         <tr>
-                            <td class="dcb-label" style="border: 1px solid #000000; padding: 2.5px 5px; font-weight: 700; color: #000000; background: #f8fafc; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
-                            <td class="dcb-sep" style="border: 1px solid #000000; padding: 2.5px 0; text-align: center; font-weight: bold; background: #f8fafc; font-size: 6.8pt;">:</td>
-                            <td class="dcb-val" style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
+                            <td class="dcb-label" style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; padding: 3px 6px; font-weight: 700; color: #000000; background: #f8fafc; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
+                            <td class="dcb-sep" style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; padding: 3px 0; text-align: center; font-weight: bold; background: #f8fafc; font-size: 6.8pt;">:</td>
+                            <td class="dcb-val" style="border-bottom: 1px solid #000000; padding: 3px 6px; color: #000000; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
                         </tr>
                         <tr>
-                            <td class="dcb-label" style="border: 1px solid #000000; padding: 2.5px 5px; font-weight: 700; color: #000000; background: #f8fafc; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
-                            <td class="dcb-sep" style="border: 1px solid #000000; padding: 2.5px 0; text-align: center; font-weight: bold; background: #f8fafc; font-size: 6.8pt;">:</td>
-                            <td class="dcb-val" style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
+                            <td class="dcb-label" style="border-right: 1px solid #000000; padding: 3px 6px; font-weight: 700; color: #000000; background: #f8fafc; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
+                            <td class="dcb-sep" style="border-right: 1px solid #000000; padding: 3px 0; text-align: center; font-weight: bold; background: #f8fafc; font-size: 6.8pt;">:</td>
+                            <td class="dcb-val" style="padding: 3px 6px; color: #000000; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
                         </tr>
                     </table>
                 </td>
             </tr>
         </table>
-
-        <div class="kop-divider-double"></div>
 
         <div class="doc-header-banner">
             <div class="doc-main-title">BUKTI HASIL PRODUKSI</div>
@@ -543,7 +541,13 @@
                 </div>
             </div>
 
-            <div class="show-actions">
+            <div class="show-actions" style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
+                @if(Auth::user()?->canCreateProduksi() && !$produksi->is_hpp_final)
+                    <a href="{{ route('produksi.edit', $produksi->produksi_id) }}" class="prd-btn-outline">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                        <span>Edit / Tambah Item</span>
+                    </a>
+                @endif
                 <button type="button"
                         onclick="openPenjualanPdfModal('{{ route('produksi.show', $produksi->produksi_id) }}?preview_doc=1', 'Bukti Hasil Produksi', '{{ $produksi->produksi_no }}')"
                         class="prd-btn-outline">

@@ -1070,6 +1070,28 @@ class PermissionService
     }
 
     /**
+     * Ambil peta izin seluruh peran yang sudah tersimpan di DB (termasuk peran dengan 0 izin aktif).
+     */
+    private function getCachedRolePermissionsMap(): array
+    {
+        return Cache::remember('mirasa_role_permissions', 3600, function () {
+            $this->syncMissingKeysQuietly();
+            $rows = SysRolePermission::select('role_cd', 'permission_cd', 'allowed_st')->get();
+            $map = [];
+            foreach ($rows as $row) {
+                $rc = strtoupper((string) $row->role_cd);
+                if (!array_key_exists($rc, $map)) {
+                    $map[$rc] = [];
+                }
+                if ($row->allowed_st) {
+                    $map[$rc][] = $row->permission_cd;
+                }
+            }
+            return $map;
+        });
+    }
+
+    /**
      * Cek apakah pengguna saat ini diizinkan melakukan tindakan / membuka menu tertentu
      */
     public function isAllowed(User $user, string $permissionCd): bool
@@ -1080,22 +1102,13 @@ class PermissionService
         }
 
         $roleCd = strtoupper((string) $user->role_cd);
+        $permissions = $this->getCachedRolePermissionsMap();
 
-        // Ambil daftar izin dari cache untuk performa tinggi
-        $permissions = Cache::remember('mirasa_role_permissions', 3600, function () {
-            $this->syncMissingKeysQuietly();
-            return SysRolePermission::where('allowed_st', true)
-                ->get()
-                ->groupBy('role_cd')
-                ->map(fn ($items) => $items->pluck('permission_cd')->toArray())
-                ->toArray();
-        });
-
-        if (isset($permissions[$roleCd])) {
+        if (array_key_exists($roleCd, $permissions)) {
             return in_array($permissionCd, $permissions[$roleCd], true);
         }
 
-        // Fallback ke default jika belum tersimpan di DB
+        // Fallback ke default jika peran belum pernah tersimpan di DB
         $default = self::DEFAULT_PERMISSIONS[$roleCd] ?? [];
         return in_array($permissionCd, $default, true);
     }
@@ -1110,15 +1123,9 @@ class PermissionService
             return self::getAllPermissionKeys();
         }
 
-        $permissions = Cache::remember('mirasa_role_permissions', 3600, function () {
-            return SysRolePermission::where('allowed_st', true)
-                ->get()
-                ->groupBy('role_cd')
-                ->map(fn ($items) => $items->pluck('permission_cd')->toArray())
-                ->toArray();
-        });
+        $permissions = $this->getCachedRolePermissionsMap();
 
-        if (isset($permissions[$roleCd])) {
+        if (array_key_exists($roleCd, $permissions)) {
             return $permissions[$roleCd];
         }
 

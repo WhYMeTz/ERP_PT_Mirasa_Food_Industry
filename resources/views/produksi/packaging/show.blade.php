@@ -13,7 +13,9 @@
             html, body, main, .main-content, .content-wrapper, .page-content, .app-main { background: #ffffff !important; color: #000000 !important; font-family: 'Helvetica', 'Arial', sans-serif !important; font-size: 8.5pt !important; line-height: 1.35 !important; margin: 0 !important; padding: 0 !important; padding-top: 0 !important; margin-top: 0 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
             header, nav, footer, .sidebar, .topbar, .app-header, .main-navbar, .no-print, .pkg-web-view { display: none !important; }
             .pkg-print-only { display: block !important; width: 100% !important; box-sizing: border-box !important; margin: 0 !important; padding: 5mm 10mm 16mm 10mm !important; color: #000000 !important; font-family: 'Helvetica', 'Arial', sans-serif !important; }
-            .pkg-print-only table.pkg-kop-table, .pkg-print-only table.pkg-kop-table > tbody > tr > td { border: none !important; }
+            .pkg-print-only table.pkg-kop-table { border: 1px solid #000000 !important; border-collapse: collapse !important; }
+            .pkg-print-only table.pkg-kop-table > tbody > tr > td { border-top: none !important; border-bottom: none !important; border-left: none !important; border-right: 1px solid #000000 !important; }
+            .pkg-print-only table.pkg-kop-table > tbody > tr > td:last-child { border-right: none !important; padding: 0 !important; }
             .packaging-show-container { max-width: 100% !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; }
             .pkg-kop-divider { border-top: 2px solid #000000; border-bottom: none; height: 0; box-sizing: content-box !important; margin: 6px 0 8px 0; }
             .pkg-doc-banner { text-align: center; margin-bottom: 6px; }
@@ -109,47 +111,45 @@
         $printLeaderName = $header->karyawan?->karyawan_nm ?: ($header->operator_nama ?: ($header->created_by ?: 'Operator Kemas'));
     @endphp
     <div class="pkg-print-only">
-        {{-- KOP RESMI PT MIRASA FOOD INDUSTRY --}}
-        <table class="pkg-kop-table" style="width: 100%; border-collapse: collapse; margin-bottom: 4px;">
+        {{-- KOP RESMI PT MIRASA FOOD INDUSTRY (TABEL BERBINGKAI PENUH) --}}
+        <table class="pkg-kop-table" style="width: 100%; border-collapse: collapse; border: 1px solid #000000; margin-bottom: 10px; background: #ffffff;">
             <tr>
-                <td style="width: 75px; vertical-align: middle; text-align: center; padding-right: 12px;">
+                <td style="width: 82px; vertical-align: middle; text-align: center; padding: 6px 8px; border-right: 1px solid #000000;">
                     <img src="{{ asset('images/logo.png') }}" alt="Logo Cap Payung" style="width: 48px; height: auto; display: block; margin: 0 auto 3px auto;">
                     <div style="font-family: Arial, Helvetica, sans-serif; font-size: 5pt; font-weight: 800; color: #dc2626; letter-spacing: 0.3px; text-align: center; white-space: nowrap;">ENAK &bull; GURIH &bull; LEZAT</div>
                 </td>
-                <td style="vertical-align: middle; text-align: left; padding: 0;">
+                <td style="vertical-align: middle; text-align: left; padding: 6px 12px; border-right: 1px solid #000000;">
                     <div style="font-size: 13pt; font-weight: 800; color: #000000; letter-spacing: 0.5px; font-family: 'Arial', sans-serif; line-height: 1.25; margin-bottom: 2px;">PT. MIRASA FOOD INDUSTRY</div>
                     <div style="font-size: 7.5pt; font-weight: 700; color: #0f172a; line-height: 1.25; margin-bottom: 1px;">Pabrik Pengolahan Aneka Keripik Singkong &amp; Makanan Ringan</div>
                     <div style="font-size: 7pt; color: #334155; line-height: 1.25; margin-bottom: 1px;">Jl. Menur No. 2, Ambartawang, Mungkid, Magelang, Jawa Tengah 56512</div>
                     <div style="font-size: 6.8pt; color: #475569; line-height: 1.25;">Telp: (0293) 3288554, 3288556 &bull; Email: mirasa_food@yahoo.co.id</div>
                 </td>
-                <td style="width: 255px; text-align: right; vertical-align: middle;">
-                    <table style="width: 100%; border: 1.5px solid #000000; border-collapse: collapse; font-size: 6.8pt; background: #ffffff;">
+                <td style="width: 245px; padding: 0; vertical-align: stretch;">
+                    <table style="width: 100%; height: 100%; border-collapse: collapse; font-size: 6.8pt; background: #ffffff;">
                         <tr>
-                            <td style="border: 1px solid #000000; padding: 3px 6px; width: 72px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">&nbsp;</td>
-                            <td style="border: 1px solid #000000; padding: 3px 4px; width: 14px; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
-                            <td style="border: 1px solid #000000; padding: 3px 6px; font-family: monospace; font-weight: bold; white-space: nowrap; text-align: left;">&nbsp;</td>
+                            <td style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; padding: 3px 6px; width: 95px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">&nbsp;</td>
+                            <td style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; padding: 3px 0; width: 10px; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
+                            <td style="border-bottom: 1px solid #000000; padding: 3px 6px; white-space: nowrap; text-align: left;">&nbsp;</td>
                         </tr>
                         <tr>
-                            <td style="border: 1px solid #000000; padding: 3px 6px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">&nbsp;</td>
-                            <td style="border: 1px solid #000000; padding: 3px 4px; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
-                            <td style="border: 1px solid #000000; padding: 3px 6px; white-space: nowrap; text-align: left;">&nbsp;</td>
+                            <td style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; padding: 3px 6px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">&nbsp;</td>
+                            <td style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; padding: 3px 0; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
+                            <td style="border-bottom: 1px solid #000000; padding: 3px 6px; white-space: nowrap; text-align: left;">&nbsp;</td>
                         </tr>
                         <tr>
-                            <td style="border: 1px solid #000000; padding: 3px 6px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">&nbsp;</td>
-                            <td style="border: 1px solid #000000; padding: 3px 4px; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
-                            <td style="border: 1px solid #000000; padding: 3px 6px; white-space: nowrap; text-align: left;">&nbsp;</td>
+                            <td style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; padding: 3px 6px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">&nbsp;</td>
+                            <td style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; padding: 3px 0; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
+                            <td style="border-bottom: 1px solid #000000; padding: 3px 6px; white-space: nowrap; text-align: left;">&nbsp;</td>
                         </tr>
                         <tr>
-                            <td style="border: 1px solid #000000; padding: 3px 6px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">&nbsp;</td>
-                            <td style="border: 1px solid #000000; padding: 3px 4px; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
-                            <td style="border: 1px solid #000000; padding: 3px 6px; font-weight: 700; white-space: nowrap; text-align: left;">&nbsp;</td>
+                            <td style="border-right: 1px solid #000000; padding: 3px 6px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">&nbsp;</td>
+                            <td style="border-right: 1px solid #000000; padding: 3px 0; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
+                            <td style="padding: 3px 6px; white-space: nowrap; text-align: left;">&nbsp;</td>
                         </tr>
                     </table>
                 </td>
             </tr>
         </table>
-
-        <div class="pkg-kop-divider"></div>
 
         <div class="pkg-doc-banner">
             <div class="pkg-doc-title">BUKTI HASIL PENGEMASAN</div>

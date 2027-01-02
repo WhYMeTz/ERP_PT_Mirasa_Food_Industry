@@ -268,30 +268,43 @@
 .fk-date-range-group {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-}
-
-.fk-date-input {
+    gap: 0.25rem;
     height: 38px;
-    padding: 0 0.65rem;
-    font-size: 0.8125rem;
-    color: #0f172a;
+    padding: 0 0.55rem;
     background: #ffffff;
     border: 1.5px solid #cbd5e1;
     border-radius: 8px;
+    flex: 0 0 auto;
     box-sizing: border-box;
-    transition: all 0.15s ease;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.fk-date-input:focus {
+.fk-date-range-group:focus-within {
     border-color: #0f172a;
-    outline: none;
     box-shadow: 0 0 0 1px #0f172a;
 }
 
+.fk-date-input {
+    height: 100%;
+    width: 112px;
+    min-width: 0;
+    padding: 0 0.1rem;
+    font-size: 0.78rem;
+    color: #0f172a;
+    background: transparent;
+    border: none;
+    box-sizing: border-box;
+    font-variant-numeric: tabular-nums;
+}
+
+.fk-date-input:focus {
+    outline: none;
+}
+
 .fk-date-sep {
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     font-weight: 600;
+    color: #64748b;
     color: #94a3b8;
 }
 

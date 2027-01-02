@@ -652,3 +652,12 @@
 .po-mode-btn:hover:not(.active) {
     color: #1e293b;
 }
+
+/* Soft Guardrail: Highlight Input Harga di Bawah Standar HPP (Non-Blocking) */
+.item-harga.is-below-hpp,
+.price-input.is-below-hpp {
+    border-color: #dc2626 !important;
+    background-color: #fef2f2 !important;
+    color: #991b1b !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12) !important;
+}

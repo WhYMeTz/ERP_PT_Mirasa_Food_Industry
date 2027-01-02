@@ -23,12 +23,32 @@
         .kop-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 0;
+            border: 1px solid #000000;
+            margin-bottom: 10px;
+            background: #ffffff;
         }
-        .kop-logo { width: 62px; vertical-align: middle; text-align: center; padding-right: 10px; }
+        .kop-logo {
+            width: 82px;
+            vertical-align: middle;
+            text-align: center;
+            padding: 6px 8px;
+            border-right: 1px solid #000000;
+        }
+        .kop-slogan {
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 5pt;
+            font-weight: bold;
+            color: #dc2626;
+            letter-spacing: 0.3px;
+            text-align: center;
+            white-space: nowrap;
+            margin-top: 3px;
+        }
         .kop-text {
             vertical-align: middle;
             text-align: left;
+            padding: 6px 12px;
+            border-right: 1px solid #000000;
         }
         .kop-company {
             font-size: 13pt;
@@ -42,9 +62,21 @@
             margin-top: 1px;
             line-height: 1.3;
         }
-        .kop-rule {
-            border-top: 2px solid #0f172a;
-            margin: 6px 0 8px 0;
+        .kop-doc-control {
+            width: 245px;
+            padding: 0;
+            vertical-align: stretch;
+        }
+        .doc-control-box {
+            width: 100%;
+            height: 100%;
+            border-collapse: collapse;
+            font-size: 6.8pt;
+            background: #ffffff;
+        }
+        .doc-control-box td {
+            padding: 3px 6px;
+            line-height: 1.25;
         }
         .doc-title-block { text-align: center; margin-bottom: 8px; }
         .doc-title {
@@ -191,17 +223,42 @@
         <tr>
             @if(file_exists(public_path('images/logo.png')))
                 <td class="kop-logo">
-                    <img src="{{ !empty($isHtmlPreview) ? asset('images/logo.png') : public_path('images/logo.png') }}" style="max-height: 46px; width: auto;" alt="Logo PT Mirasa">
+                    <img src="{{ !empty($isHtmlPreview) ? asset('images/logo.png') : public_path('images/logo.png') }}" style="max-height: 44px; width: auto; display: block; margin: 0 auto;" alt="Logo PT Mirasa">
+                    <div class="kop-slogan">ENAK &bull; GURIH &bull; LEZAT</div>
                 </td>
             @endif
             <td class="kop-text">
                 <div class="kop-company">PT. MIRASA FOOD INDUSTRY</div>
                 <div class="kop-sub"><strong>Pabrik Pengolahan Aneka Keripik Singkong &amp; Makanan Ringan</strong></div>
-                <div class="kop-sub">Jl. Menur No. 2, Ambartawang, Mungkid, Magelang, Jawa Tengah 56512 &bull; Telp: (0293) 3288554, 3288556 &bull; Email: mirasa_food@yahoo.co.id</div>
+                <div class="kop-sub">Jl. Menur No. 2, Ambartawang, Mungkid, Magelang, Jawa Tengah 56512</div>
+                <div class="kop-sub">Telp: (0293) 3288554, 3288556 &bull; Email: mirasa_food@yahoo.co.id</div>
+            </td>
+            <td class="kop-doc-control">
+                <table class="doc-control-box">
+                    <tr>
+                        <td style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; width: 95px; font-weight: bold; background: #f8fafc;">&nbsp;</td>
+                        <td style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; width: 10px; text-align: center; font-weight: bold; background: #f8fafc; padding: 3px 0;">:</td>
+                        <td style="border-bottom: 1px solid #000000;">&nbsp;</td>
+                    </tr>
+                    <tr>
+                        <td style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; width: 95px; font-weight: bold; background: #f8fafc;">&nbsp;</td>
+                        <td style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; width: 10px; text-align: center; font-weight: bold; background: #f8fafc; padding: 3px 0;">:</td>
+                        <td style="border-bottom: 1px solid #000000;">&nbsp;</td>
+                    </tr>
+                    <tr>
+                        <td style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; width: 95px; font-weight: bold; background: #f8fafc;">&nbsp;</td>
+                        <td style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; width: 10px; text-align: center; font-weight: bold; background: #f8fafc; padding: 3px 0;">:</td>
+                        <td style="border-bottom: 1px solid #000000;">&nbsp;</td>
+                    </tr>
+                    <tr>
+                        <td style="border-right: 1px solid #000000; width: 95px; font-weight: bold; background: #f8fafc;">&nbsp;</td>
+                        <td style="border-right: 1px solid #000000; width: 10px; text-align: center; font-weight: bold; background: #f8fafc; padding: 3px 0;">:</td>
+                        <td>&nbsp;</td>
+                    </tr>
+                </table>
             </td>
         </tr>
     </table>
-    <div class="kop-rule"></div>
 
     <div class="doc-title-block">
         <div class="doc-title">Buku Rekapitulasi HPP &amp; Rendemen Produksi</div>

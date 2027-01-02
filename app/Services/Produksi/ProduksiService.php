@@ -2587,6 +2587,152 @@ class ProduksiService
     }
 
     /**
+     * Edit / Tambah Item Output susulan pada dokumen Hasil Produksi (adaptif terhadap status verifikasi gudang).
+     * - Item berstatus VERIFIED terkunci (tidak diubah/dihapus agar stok gudang tetap konsisten).
+     * - Item belum terverifikasi boleh diubah/dihapus, dan item baru susulan masuk dengan status PENDING.
+     * - Ditolak jika HPP dokumen sudah difinalkan oleh Finance.
+     */
+    public function updateOutputs(int $produksiId, array $data, string $actorName): DatProduksiHdr
+    {
+        return DB::transaction(function () use ($produksiId, $data, $actorName) {
+            $produksi = DatProduksiHdr::where('deleted_st', false)
+                ->where('produksi_id', $produksiId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($produksi->is_hpp_final) {
+                throw new Exception("Dokumen {$produksi->produksi_no} sudah difinalkan HPP-nya oleh Finance sehingga terkunci. Silakan buat catatan produksi susulan baru.");
+            }
+
+            $existingDetails = DatProduksiDtl::where('produksi_id', $produksi->produksi_id)
+                ->where('deleted_st', false)
+                ->get()
+                ->keyBy('output_id');
+
+            $alasan = trim((string) ($data['alasan_revisi'] ?? ''));
+            $submittedItems = $data['items'] ?? [];
+            $auditChanges = [];
+
+            foreach ($submittedItems as $row) {
+                $outputId = !empty($row['output_id']) ? (int) $row['output_id'] : null;
+                $isDelete = !empty($row['_delete']);
+
+                if ($outputId && isset($existingDetails[$outputId])) {
+                    $detail = $existingDetails[$outputId];
+                    $isVerified = strtoupper((string) $detail->verif_status) === 'VERIFIED';
+
+                    // Baris yang sudah diverifikasi Gudang terkunci mutlak
+                    if ($isVerified) {
+                        continue;
+                    }
+
+                    if ($isDelete) {
+                        $bName = $detail->barang?->barang_nm ?? ('Barang #' . $detail->barang_id);
+                        $detail->update([
+                            'deleted_st' => true,
+                            'active_st'  => false,
+                            'deleted_by' => $actorName,
+                        ]);
+                        $auditChanges[] = "Hapus {$bName}";
+                        continue;
+                    }
+
+                    $barangId = (int) ($row['barang_id'] ?? $detail->barang_id);
+                    $qtyKg = round((float) ($row['qty_kg'] ?? 0), 4);
+                    if ($barangId <= 0 || $qtyKg <= 0) {
+                        throw new Exception('Setiap baris output harus memiliki produk dan berat (kg) lebih dari 0.');
+                    }
+
+                    $gradeCd = strtoupper(trim((string) ($row['grade_cd'] ?? ($detail->grade_cd ?: 'RILIS'))));
+                    if ($gradeCd === 'KW1' || $gradeCd === '') {
+                        $gradeCd = 'RILIS';
+                    }
+
+                    $barang = MstBarang::with(['jenisBarang', 'satuanDasar'])->findOrFail($barangId);
+                    $oldDesc = ($detail->barang?->barang_nm ?? 'Item') . ' ' . number_format((float) $detail->qty_kg, 2, ',', '.') . ' kg';
+                    $newDesc = "{$barang->barang_nm} " . number_format($qtyKg, 2, ',', '.') . ' kg';
+
+                    if ((int) $detail->barang_id !== $barangId || round((float) $detail->qty_kg, 4) !== $qtyKg || strtoupper((string) $detail->grade_cd) !== $gradeCd) {
+                        $auditChanges[] = "Ubah {$oldDesc} -> {$newDesc} ({$gradeCd})";
+                    }
+
+                    $detail->update([
+                        'barang_id'   => $barangId,
+                        'jenis_cd'    => $barang->jenisBarang?->jenis_barang_cd ?? ($detail->jenis_cd ?: 'WIP'),
+                        'grade_cd'    => $gradeCd,
+                        'qty_kg'      => $qtyKg,
+                        'qty_hasil'   => $qtyKg,
+                        'satuan_cd'   => $barang->satuanDasar?->satuan_cd ?? ($detail->satuan_cd ?: 'KG'),
+                        'updated_by'  => $actorName,
+                    ]);
+                } elseif (!$outputId && !$isDelete) {
+                    $barangId = (int) ($row['barang_id'] ?? 0);
+                    $qtyKg = round((float) ($row['qty_kg'] ?? 0), 4);
+                    if ($barangId <= 0 || $qtyKg <= 0) {
+                        throw new Exception('Item tambahan harus memiliki produk dan berat (kg) lebih dari 0.');
+                    }
+
+                    $gradeCd = strtoupper(trim((string) ($row['grade_cd'] ?? 'RILIS')));
+                    if ($gradeCd === 'KW1' || $gradeCd === '') {
+                        $gradeCd = 'RILIS';
+                    }
+
+                    $barang = MstBarang::with(['jenisBarang', 'satuanDasar'])->findOrFail($barangId);
+                    $jenisCd = $barang->jenisBarang?->jenis_barang_cd ?? 'WIP';
+                    $satuanCd = $barang->satuanDasar?->satuan_cd ?? 'KG';
+
+                    DatProduksiDtl::create([
+                        'produksi_id'     => $produksi->produksi_id,
+                        'barang_id'       => $barang->barang_id,
+                        'jenis_cd'        => $jenisCd,
+                        'kategori_output' => strtoupper(trim((string) ($barang->kategori_output_cd ?: 'WIP'))),
+                        'qty_hasil'       => $qtyKg,
+                        'satuan_cd'       => $satuanCd,
+                        'grade_cd'        => $gradeCd,
+                        'qty_kg'          => $qtyKg,
+                        'batch_no'        => 'BELUM TERBIT',
+                        'hpp_satuan'      => 0,
+                        'total_nilai'     => 0,
+                        'keterangan_txt'  => "Item susulan ({$alasan})",
+                        'verif_status'    => 'PENDING',
+                        'created_by'      => $actorName,
+                        'deleted_st'      => false,
+                        'active_st'       => true,
+                    ]);
+
+                    $auditChanges[] = "Tambah {$barang->barang_nm} " . number_format($qtyKg, 2, ',', '.') . " kg ({$gradeCd})";
+                }
+            }
+
+            $activeOutputs = DatProduksiDtl::where('produksi_id', $produksi->produksi_id)
+                ->where('deleted_st', false)
+                ->get();
+
+            if ($activeOutputs->isEmpty()) {
+                throw new Exception('Dokumen hasil produksi minimal harus memiliki 1 item output aktif.');
+            }
+
+            $totalOutputKg = round((float) $activeOutputs->sum(function ($d) {
+                return ($d->verif_status === 'VERIFIED' && $d->qty_terima_gudang !== null)
+                    ? (float) $d->qty_terima_gudang
+                    : (float) $d->qty_kg;
+            }), 2);
+
+            $produksi->total_wip_qty = $totalOutputKg;
+            if ((float) $produksi->singkong_qty > 0) {
+                $produksi->rendemen_persen = round(($totalOutputKg / (float) $produksi->singkong_qty) * 100, 2);
+            }
+
+            $summaryTxt = !empty($auditChanges) ? implode('; ', $auditChanges) : 'Pembaruan output produksi';
+            $auditLine = '[REVISI OUTPUT - ' . now()->format('d/m/Y H:i') . " oleh {$actorName}]: {$alasan} ({$summaryTxt})";
+            $produksi->catatan_txt = trim(($produksi->catatan_txt ? $produksi->catatan_txt . "\n" : '') . $auditLine);
+            $produksi->save();
+
+            return $this->syncHeaderVerificationStatus($produksi, $actorName);
+        });
+    }
+
+    /**
      * Mengambil 1 data produksi harian beserta relasi.
      */
     public function getById(int $id): DatProduksiHdr

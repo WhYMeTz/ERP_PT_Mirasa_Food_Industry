@@ -70,6 +70,16 @@ class AuthController extends Controller
                 ]);
             }
 
+            if (!$user->hasAnySystemPermission()) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return back()->withInput($request->only('email', 'remember'))->withErrors([
+                    'email' => "Peran akun Anda ({$user->role_cd}) belum memiliki hak akses modul apa pun. Silakan hubungi Administrator untuk mengatur Matriks Hak Akses.",
+                ]);
+            }
+
             $request->session()->regenerate();
 
             return redirect()->intended(route($user->getDashboardRoute()))
@@ -87,6 +97,12 @@ class AuthController extends Controller
     public function quickLogin(Request $request, int $id): RedirectResponse
     {
         $user = User::where('deleted_st', false)->where('active_st', true)->findOrFail($id);
+
+        if (!$user->hasAnySystemPermission()) {
+            return redirect()->route('login')->withErrors([
+                'email' => "Peran akun {$user->name} ({$user->role_cd}) belum memiliki hak akses modul apa pun. Silakan atur Matriks Hak Akses terlebih dahulu.",
+            ]);
+        }
 
         Auth::login($user);
         $request->session()->regenerate();

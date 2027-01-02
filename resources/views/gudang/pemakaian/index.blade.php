@@ -239,23 +239,44 @@
                            class="pk-date-input">
                 </div>
 
-                <select id="pkFilterGudang" name="gudang_id" class="pk-select-control pk-select-gudang" aria-label="Filter Gudang">
-                    <option value="">Semua Gudang</option>
-                    @foreach ($gudangList as $gdg)
-                        <option value="{{ $gdg->gudang_id }}" {{ ($gudangId == $gdg->gudang_id) ? 'selected' : '' }}>
-                            {{ $gdg->display_name }}
-                        </option>
-                    @endforeach
-                </select>
+                @if(($gudangList ?? collect())->count() === 1)
+                    @php $singleGdg = $gudangList->first(); @endphp
+                    <input type="hidden" id="pkFilterGudang" name="gudang_id" value="{{ $singleGdg->gudang_id }}">
+                    <span title="Cakupan entitas / gudang akun Anda" style="display: inline-flex; align-items: center; gap: 0.4rem; height: 36px; padding: 0 0.75rem; border-radius: 8px; background: #f8fafc; border: 1px solid #cbd5e1; color: #0f172a; font-size: 0.8rem; font-weight: 600; white-space: nowrap; flex-shrink: 0;">
+                        <svg width="13" height="13" fill="none" stroke="#475569" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                        </svg>
+                        <span>{{ $singleGdg->display_name }}</span>
+                    </span>
+                @else
+                    <select id="pkFilterGudang" name="gudang_id" class="pk-select-control pk-select-gudang" aria-label="Filter Gudang">
+                        <option value="">Semua Gudang</option>
+                        @foreach ($gudangList as $gdg)
+                            <option value="{{ $gdg->gudang_id }}" {{ ($gudangId == $gdg->gudang_id) ? 'selected' : '' }}>
+                                {{ $gdg->display_name }}
+                            </option>
+                        @endforeach
+                    </select>
+                @endif
 
-                <select id="pkFilterTujuan" name="tujuan" class="pk-select-control pk-select-tujuan" aria-label="Filter Lini Tujuan">
-                    <option value="">Semua Lini Tujuan</option>
-                    @foreach ($tujuanOptions as $opt)
-                        <option value="{{ $opt }}" {{ ($tujuan === $opt) ? 'selected' : '' }}>
-                            {{ $opt }}
-                        </option>
-                    @endforeach
-                </select>
+                @if(count($tujuanOptions ?? []) === 1)
+                    <input type="hidden" id="pkFilterTujuan" name="tujuan" value="{{ $tujuanOptions[0] }}">
+                    <span title="Cakupan lini produksi akun Anda" style="display: inline-flex; align-items: center; gap: 0.4rem; height: 36px; padding: 0 0.75rem; border-radius: 8px; background: #f8fafc; border: 1px solid #cbd5e1; color: #0f172a; font-size: 0.8rem; font-weight: 600; white-space: nowrap; flex-shrink: 0;">
+                        <svg width="13" height="13" fill="none" stroke="#475569" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+                        </svg>
+                        <span>{{ $tujuanOptions[0] }}</span>
+                    </span>
+                @else
+                    <select id="pkFilterTujuan" name="tujuan" class="pk-select-control pk-select-tujuan" aria-label="Filter Lini Tujuan">
+                        <option value="">Semua Lini Tujuan</option>
+                        @foreach ($tujuanOptions as $opt)
+                            <option value="{{ $opt }}" {{ ($tujuan === $opt) ? 'selected' : '' }}>
+                                {{ $opt }}
+                            </option>
+                        @endforeach
+                    </select>
+                @endif
 
                 <select id="pkFilterTipe" name="tipe_pemakaian" class="pk-select-control pk-select-tipe" aria-label="Filter Tipe Pemakaian">
                     <option value="">Semua Tipe</option>

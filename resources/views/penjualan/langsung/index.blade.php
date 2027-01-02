@@ -124,21 +124,23 @@
                            class="po-search-input">
                 </div>
 
-                <input type="date"
-                       id="dsStartDate"
-                       name="start_date"
-                       value="{{ $startDate ?? '' }}"
-                       class="po-select-control"
-                       style="min-width: 145px; max-width: 165px;"
-                       title="Dari Tanggal">
-
-                <input type="date"
-                       id="dsEndDate"
-                       name="end_date"
-                       value="{{ $endDate ?? '' }}"
-                       class="po-select-control"
-                       style="min-width: 145px; max-width: 165px;"
-                       title="Sampai Tanggal">
+                <div class="po-date-range-group" title="Rentang Tanggal Transaksi">
+                    <input type="date"
+                           id="dsStartDate"
+                           name="start_date"
+                           value="{{ $startDate ?? '' }}"
+                           class="po-date-input"
+                           title="Dari Tanggal"
+                           aria-label="Dari Tanggal">
+                    <span class="po-date-sep">s/d</span>
+                    <input type="date"
+                           id="dsEndDate"
+                           name="end_date"
+                           value="{{ $endDate ?? '' }}"
+                           class="po-date-input"
+                           title="Sampai Tanggal"
+                           aria-label="Sampai Tanggal">
+                </div>
 
                 <x-btn-reset :href="route('penjualan.langsung.index')" id="btnDsResetFilter" auto-hide />
 

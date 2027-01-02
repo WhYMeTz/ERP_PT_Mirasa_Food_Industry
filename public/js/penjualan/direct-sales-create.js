@@ -207,6 +207,8 @@ document.addEventListener('DOMContentLoaded', function () {
             wrap.style.display = 'none';
             wrap.innerHTML = '';
             if (emptyHint) emptyHint.style.display = 'block';
+            row.dataset.fifoSkip = '0';
+            refreshDirectSaleFifoSkipSummary();
             return;
         }
         if (emptyHint) emptyHint.style.display = 'none';
@@ -224,8 +226,11 @@ document.addEventListener('DOMContentLoaded', function () {
             return `<option value="${valAttr}" data-stock="${idx === 0 ? totalStock : b.sisa_qty}" ${isSel ? 'selected' : ''}>${prefix}${b.batch_no} (Sisa: ${qStr} ${unit}${formatExp(b.expired_tgl)})</option>`;
         }).join('');
 
+        const isFifoSkipped = !!(selectedObj && fefoObj && selectedObj.batch_no !== fefoObj.batch_no);
+        row.dataset.fifoSkip = isFifoSkipped ? '1' : '0';
+
         let statusHtml = '';
-        if (selectedObj && fefoObj && selectedObj.batch_no !== fefoObj.batch_no) {
+        if (isFifoSkipped) {
             const fefoQtyFmt = parseFloat(fefoObj.sisa_qty).toLocaleString('id-ID', { maximumFractionDigits: 2 });
             statusHtml = `
                 <div style="margin-top: 0.35rem; padding: 0.4rem 0.55rem; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 5px; font-size: 0.72rem; color: #92400e; display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; flex-wrap: wrap;">
@@ -254,6 +259,7 @@ document.addEventListener('DOMContentLoaded', function () {
             ${statusHtml}
         `;
         wrap.style.display = 'block';
+        refreshDirectSaleFifoSkipSummary();
     }
 
     function attachRowEvents(row) {
@@ -286,6 +292,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (stockInfo) stockInfo.innerHTML = '-';
                 if (unitDisplay) unitDisplay.textContent = '-';
             }
+            updateDirectSaleHppIndicator(row);
             calculateRowSubtotal(row);
         });
 
@@ -337,8 +344,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
         [qtyInput, priceInput, discInput].forEach(inp => {
             if (inp) {
-                inp.addEventListener('input', () => calculateRowSubtotal(row));
-                inp.addEventListener('change', () => calculateRowSubtotal(row));
+                inp.addEventListener('input', () => {
+                    if (inp === priceInput) updateDirectSaleHppIndicator(row);
+                    calculateRowSubtotal(row);
+                });
+                inp.addEventListener('change', () => {
+                    if (inp === priceInput) updateDirectSaleHppIndicator(row);
+                    calculateRowSubtotal(row);
+                });
             }
         });
 
@@ -352,7 +365,66 @@ document.addEventListener('DOMContentLoaded', function () {
                 row.remove();
                 renumberRows();
                 recalculateTotals();
+                refreshDirectSaleBelowHppSummary();
+                refreshDirectSaleFifoSkipSummary();
             });
+        }
+
+        updateDirectSaleHppIndicator(row);
+    }
+
+    function updateDirectSaleHppIndicator(row) {
+        if (!row) return;
+        const prodSel = row.querySelector('.product-select');
+        const priceEl = row.querySelector('.price-input');
+        const warnEl = row.querySelector('.item-hpp-warning');
+        if (!prodSel || !priceEl) return;
+
+        const opt = prodSel.options[prodSel.selectedIndex];
+        const hasProduct = !!(opt && opt.value);
+        const hpp = hasProduct ? parseFloat(opt.dataset.hpp || 0) : 0;
+        const price = parseFloat(priceEl.value);
+        const isBelowHpp = hasProduct && hpp > 0 && !isNaN(price) && price < hpp;
+
+        priceEl.classList.toggle('is-below-hpp', isBelowHpp);
+        if (warnEl) {
+            warnEl.style.display = isBelowHpp ? 'flex' : 'none';
+        }
+        row.dataset.belowHpp = isBelowHpp ? '1' : '0';
+        refreshDirectSaleBelowHppSummary();
+    }
+
+    function refreshDirectSaleBelowHppSummary() {
+        const banner = document.getElementById('dsBelowHppBanner');
+        if (!banner || !tableBody) return;
+
+        const count = Array.from(tableBody.querySelectorAll('.item-row')).filter(
+            r => r.dataset.belowHpp === '1'
+        ).length;
+
+        if (count > 0) {
+            const countEl = banner.querySelector('.hpp-alert-count');
+            if (countEl) countEl.textContent = String(count);
+            banner.style.display = 'flex';
+        } else {
+            banner.style.display = 'none';
+        }
+    }
+
+    function refreshDirectSaleFifoSkipSummary() {
+        const banner = document.getElementById('dsFifoSkipBanner');
+        if (!banner || !tableBody) return;
+
+        const count = Array.from(tableBody.querySelectorAll('.item-row')).filter(
+            r => r.dataset.fifoSkip === '1'
+        ).length;
+
+        if (count > 0) {
+            const countEl = banner.querySelector('.fifo-alert-count');
+            if (countEl) countEl.textContent = String(count);
+            banner.style.display = 'flex';
+        } else {
+            banner.style.display = 'none';
         }
     }
 

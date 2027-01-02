@@ -1735,31 +1735,93 @@ class User extends Authenticatable
     /**
      * Dapatkan nama rute halaman muka (dashboard) default berdasarkan role
      */
+    /**
+     * Cek apakah user memiliki minimal satu hak akses aktif di sistem.
+     */
+    public function hasAnySystemPermission(): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        $perms = app(\App\Services\Auth\PermissionService::class)
+            ->getPermissionsForRole((string) $this->role_cd);
+
+        return !empty($perms);
+    }
+
+    /**
+     * Tentukan rute halaman awal (landing page) secara dinamis sesuai hak akses aktif user.
+     * Menjamin user tidak pernah diarahkan ke route 403 Forbidden.
+     */
     public function getDashboardRoute(): string
     {
+        if (!$this->hasAnySystemPermission()) {
+            return 'no-access';
+        }
 
-        if ($this->isOperatorPackaging()) {
+        if ($this->isOperatorPackaging() && $this->canAccessPackagingMobile()) {
             return 'produksi.packaging.mobile';
         }
 
-        if ($this->isQc()) {
+        if ($this->isQc() && $this->canDo('qc_create')) {
             return 'qc.inbound.create';
         }
 
-        if ($this->canAccessDashboard()) {     // sisipkan di sini (mulai baris 1212)
+        if ($this->canAccessDashboard()) {
             return 'dashboard';
         }
 
-        if ($this->isProduksi()) {
-            return 'gudang.pemakaian.index';
+        if ($this->canAccessPortalAtasan()) {
+            return $this->getPortalAtasanEntryRoute();
         }
 
-        if ($this->isPurchasing()) {
+        if ($this->canAccessSo()) {
+            return 'penjualan.so.index';
+        }
+
+        if ($this->canAccessDirectSales()) {
+            return 'penjualan.langsung.index';
+        }
+
+        if ($this->canAccessPenjualanBp()) {
+            return 'penjualan.bahan-penolong.index';
+        }
+
+        if ($this->canAccessPengeluaran()) {
+            return 'penjualan.pengeluaran.index';
+        }
+
+        if ($this->canAccessFaktur()) {
+            return 'penjualan.faktur.index';
+        }
+
+        if ($this->canAccessPo()) {
             return 'gudang.po.index';
         }
 
-        if ($this->isGudang()) {
+        if ($this->canAccessTerima()) {
+            return 'gudang.terima.index';
+        }
+
+        if ($this->canAccessQc()) {
+            return 'qc.inbound.index';
+        }
+
+        if ($this->canAccessStok()) {
             return 'gudang.stok.index';
+        }
+
+        if ($this->canAccessPemakaian()) {
+            return 'gudang.pemakaian.index';
+        }
+
+        if ($this->canAccessProduksi()) {
+            return 'produksi.index';
+        }
+
+        if ($this->canAccessPackaging()) {
+            return 'produksi.packaging.index';
         }
 
         if ($this->canAccessTransaksiKeuangan()) {
@@ -1770,6 +1832,34 @@ class User extends Authenticatable
             return $this->canAccessJurnal() ? 'keuangan.jurnal.index' : 'keuangan.laporan.index';
         }
 
-        return 'gudang.stok.index';
+        if ($this->canAccessKaryawan()) {
+            return 'master.karyawan.index';
+        }
+
+        if ($this->canAccessBarang()) {
+            return 'master.barang.index';
+        }
+
+        if ($this->canAccessCustomer()) {
+            return 'master.customer.index';
+        }
+
+        if ($this->canAccessSupplier()) {
+            return 'master.supplier.index';
+        }
+
+        if ($this->canAccessSatuan()) {
+            return 'master.satuan.index';
+        }
+
+        if ($this->canAccessResep()) {
+            return 'master.resep.index';
+        }
+
+        if ($this->canManageUsers()) {
+            return 'admin.users.index';
+        }
+
+        return 'no-access';
     }
 }

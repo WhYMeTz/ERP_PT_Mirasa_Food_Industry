@@ -185,23 +185,45 @@
                            class="po-search-input">
                 </div>
 
-                <select name="pabrik" id="filterPabrikSelect" class="po-select-control" title="Lokasi / Entitas Pabrik">
-                    <option value="ALL" {{ ($pabrikFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lokasi Pabrik</option>
-                    @foreach(($entitasOptions ?? []) as $ent)
-                        <option value="{{ $ent['code'] }}" {{ ($pabrikFilter ?? 'ALL') === $ent['code'] ? 'selected' : '' }}>
-                            {{ $ent['label'] }}
-                        </option>
-                    @endforeach
-                </select>
+                @if(count($entitasOptions ?? []) === 1)
+                    @php $singleEnt = $entitasOptions[0]; @endphp
+                    <input type="hidden" name="pabrik" id="filterPabrikSelect" value="{{ $singleEnt['code'] }}">
+                    <span title="Cakupan entitas akun Anda" style="display: inline-flex; align-items: center; gap: 0.4rem; height: 38px; padding: 0 0.8rem; border-radius: 8px; background: #f8fafc; border: 1px solid #cbd5e1; color: #0f172a; font-size: 0.8rem; font-weight: 600; white-space: nowrap; flex-shrink: 0;">
+                        <svg width="13" height="13" fill="none" stroke="#475569" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                        </svg>
+                        <span>{{ $singleEnt['label'] }}</span>
+                    </span>
+                @else
+                    <select name="pabrik" id="filterPabrikSelect" class="po-select-control" title="Lokasi / Entitas Pabrik">
+                        <option value="ALL" {{ ($pabrikFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lokasi Pabrik</option>
+                        @foreach(($entitasOptions ?? []) as $ent)
+                            <option value="{{ $ent['code'] }}" {{ ($pabrikFilter ?? 'ALL') === $ent['code'] ? 'selected' : '' }}>
+                                {{ $ent['label'] }}
+                            </option>
+                        @endforeach
+                    </select>
+                @endif
 
-                <select name="lini" id="filterLiniSelect" class="po-select-control" title="Lini Produksi (Master Lini)">
-                    <option value="ALL" {{ ($liniFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lini</option>
-                    @foreach(($liniOptions ?? []) as $liniOpt)
-                        <option value="{{ $liniOpt['code'] }}" {{ ($liniFilter ?? 'ALL') === $liniOpt['code'] ? 'selected' : '' }}>
-                            {{ $liniOpt['name'] }}
-                        </option>
-                    @endforeach
-                </select>
+                @if(count($liniOptions ?? []) === 1)
+                    @php $singleLini = $liniOptions[0]; @endphp
+                    <input type="hidden" name="lini" id="filterLiniSelect" value="{{ $singleLini['code'] }}">
+                    <span title="Cakupan lini produksi akun Anda" style="display: inline-flex; align-items: center; gap: 0.4rem; height: 38px; padding: 0 0.8rem; border-radius: 8px; background: #f8fafc; border: 1px solid #cbd5e1; color: #0f172a; font-size: 0.8rem; font-weight: 600; white-space: nowrap; flex-shrink: 0;">
+                        <svg width="13" height="13" fill="none" stroke="#475569" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+                        </svg>
+                        <span>{{ $singleLini['name'] }}</span>
+                    </span>
+                @else
+                    <select name="lini" id="filterLiniSelect" class="po-select-control" title="Lini Produksi (Master Lini)">
+                        <option value="ALL" {{ ($liniFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lini</option>
+                        @foreach(($liniOptions ?? []) as $liniOpt)
+                            <option value="{{ $liniOpt['code'] }}" {{ ($liniFilter ?? 'ALL') === $liniOpt['code'] ? 'selected' : '' }}>
+                                {{ $liniOpt['name'] }}
+                            </option>
+                        @endforeach
+                    </select>
+                @endif
 
                 <select class="po-select-control" onchange="applyQuickPeriode(this.value)" title="Periode Cepat">
                     <option value="all" {{ $curPeriode === 'all' ? 'selected' : '' }}>Semua Periode</option>
@@ -356,7 +378,7 @@
             <div style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap;">
                 <span style="background: #f8fafc; color: #0f172a; border: 1px solid #cbd5e1; font-size: 0.825rem; font-weight: 700; padding: 0.3rem 0.75rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.4rem;">
                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
-                    <span>Total Berat Bersih Halaman:</span>
+                    <span>Total Berat:</span>
                     <strong style="font-size: 0.9rem; font-family: monospace;">{{ number_format($pageTotalBeratKg, 2, ',', '.') }} kg</strong>
                 </span>
             </div>
@@ -596,6 +618,13 @@
                                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                             <span>Lihat Detail Produksi</span>
                                         </a>
+
+                                        @if(Auth::user()?->canCreateProduksi() && !$prod->is_hpp_final)
+                                            <a href="{{ route('produksi.edit', $prod->produksi_id) }}" class="action-dropdown-item">
+                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                                <span>Edit / Tambah Item</span>
+                                            </a>
+                                        @endif
 
                                         <a href="{{ route('produksi.show', [$prod->produksi_id, 'preview_doc' => 1]) }}"
                                            data-pdf-preview

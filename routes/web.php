@@ -471,7 +471,8 @@ Route::middleware('auth')->group(function () {
         Route::post('po/{id}/resend-approval', [PoApprovalController::class, 'resendApprovalEmail'])
             ->name('po.resend_approval');
         Route::post('po/{id}/send-supplier', [PoApprovalController::class, 'sendToSupplier'])
-            ->name('po.send_supplier');
+            ->name('po.send_supplier')
+            ->middleware('role:po_view,po_create,po_approve');
         Route::post('po/{id}/send-atasan-copy', [PoApprovalController::class, 'sendAtasanCopy'])
             ->name('po.send_atasan_copy');
         Route::post('po/{id}/approve-internal', [PoApprovalController::class, 'approveInternal'])

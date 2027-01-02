@@ -38,6 +38,7 @@ class HutangController extends Controller
         $filters = [
             'status_pembayaran' => $request->input('status_pembayaran'),
             'status_cd'         => $request->input('status_cd'),
+            'gudang_id'         => $request->input('gudang_id'),
             'supplier_id'       => $request->input('supplier_id'),
             'tipe_hutang'       => $request->input('tipe_hutang'),
             'status_pajak'      => $request->input('status_pajak'),
@@ -71,8 +72,10 @@ class HutangController extends Controller
         $unbilledGrnList = collect($this->hutangService->getUnbilledGrnList(null, null, $user));
         $unbilledGasPeriods = $this->hutangService->getUnbilledGasPeriods($user);
         $agingSummary = $this->hutangService->getApAgingSummary($filters, $user);
+        $gudangList = $user ? $user->getAllowedGudangList() : collect();
+        $gudangId = $filters['gudang_id'];
 
-        return view('keuangan.hutang.index', compact('hutangList', 'perPage', 'metrics', 'countDraft', 'countPosted', 'suppliers', 'kasBanks', 'filters', 'unbilledGrnList', 'unbilledGasPeriods', 'agingSummary'));
+        return view('keuangan.hutang.index', compact('hutangList', 'perPage', 'metrics', 'countDraft', 'countPosted', 'suppliers', 'kasBanks', 'filters', 'unbilledGrnList', 'unbilledGasPeriods', 'agingSummary', 'gudangList', 'gudangId'));
     }
 
     /**
@@ -83,6 +86,7 @@ class HutangController extends Controller
         $filters = [
             'status_pembayaran' => $request->input('status_pembayaran', $request->input('status')),
             'status_cd'         => $request->input('status_cd'),
+            'gudang_id'         => $request->input('gudang_id'),
             'supplier_id'       => $request->input('supplier_id'),
             'tipe_hutang'       => $request->input('tipe_hutang'),
             'status_pajak'      => $request->input('status_pajak'),

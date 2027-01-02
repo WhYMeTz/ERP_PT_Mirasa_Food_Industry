@@ -12,12 +12,14 @@
     $activeStatusCd = $filters['status_cd'] ?? '';
     $activeStatusPay = $filters['status_pembayaran'] ?? '';
     $activeStatusPajak = $filters['status_pajak'] ?? '';
+    $activeGudangId = $gudangId ?? ($filters['gudang_id'] ?? '');
     $isTabAll = empty($activeStatusCd) && empty($activeStatusPay);
     $unbilledCount = ($unbilledGrnList ?? collect())->count() + ($unbilledGasPeriods ?? collect())->count();
     $requestedTab = request('tab');
     $hasActiveFilter = !empty($activeStatusPay)
         || !empty($activeStatusCd)
         || !empty($activeStatusPajak)
+        || !empty($activeGudangId)
         || !empty($filters['supplier_id'])
         || !empty($filters['tipe_hutang'])
         || !empty($filters['search'])
@@ -305,6 +307,15 @@
                     <option value="SEBAGIAN" {{ $activeStatusPay === 'SEBAGIAN' ? 'selected' : '' }}>Cicilan / Parsial</option>
                     <option value="LUNAS" {{ $activeStatusPay === 'LUNAS' ? 'selected' : '' }}>Lunas</option>
                     <option value="JATUH_TEMPO" {{ $activeStatusPay === 'JATUH_TEMPO' ? 'selected' : '' }}>Lewat Jatuh Tempo</option>
+                </select>
+
+                <select name="gudang_id" aria-label="Filter gudang atau pabrik" class="erp-select-input">
+                    <option value="">Semua Gudang / Pabrik</option>
+                    @foreach (($gudangList ?? collect()) as $gdg)
+                        <option value="{{ $gdg->gudang_id }}" {{ (string) $activeGudangId === (string) $gdg->gudang_id ? 'selected' : '' }}>
+                            {{ $gdg->gudang_nm }} ({{ $gdg->gudang_cd }})
+                        </option>
+                    @endforeach
                 </select>
 
                 <select name="supplier_id" aria-label="Filter supplier" class="erp-select-input">

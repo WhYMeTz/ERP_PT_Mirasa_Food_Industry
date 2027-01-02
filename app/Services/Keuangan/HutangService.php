@@ -85,23 +85,36 @@ class HutangService
 
         $codes = [];
         foreach ($gudangs as $g) {
-            $ent = MstGudang::resolveEntityFilterCode($g);
-            if ($ent !== '') {
-                $codes[] = $ent;
-                if ($ent === 'MFI') {
-                    $codes = array_merge($codes, ['MFI', 'MFI-PST', 'MFI-CBG', 'BARAT']);
-                } elseif ($ent === 'BMB') {
-                    $codes = array_merge($codes, ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
-                }
+            $codes = array_merge($codes, $this->resolveEntityCodesForGudang($g));
+        }
+
+        return array_values(array_unique(array_filter($codes)));
+    }
+
+    /**
+     * Ambil daftar kode entitas & kode gudang (uppercase) untuk satu gudang.
+     *
+     * @return array<int, string>
+     */
+    protected function resolveEntityCodesForGudang(MstGudang $gudang): array
+    {
+        $codes = [];
+        $ent = MstGudang::resolveEntityFilterCode($gudang);
+        if ($ent !== '') {
+            $codes[] = $ent;
+            if ($ent === 'MFI') {
+                $codes = array_merge($codes, ['MFI', 'MFI-PST', 'MFI-CBG', 'BARAT']);
+            } elseif ($ent === 'BMB') {
+                $codes = array_merge($codes, ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
             }
-            $gcd = strtoupper(trim((string) ($g->gudang_cd ?? '')));
-            if ($gcd !== '') {
-                $codes[] = $gcd;
-            }
-            $rawEnt = strtoupper(trim((string) ($g->entity_cd ?? '')));
-            if ($rawEnt !== '') {
-                $codes[] = $rawEnt;
-            }
+        }
+        $gcd = strtoupper(trim((string) ($gudang->gudang_cd ?? '')));
+        if ($gcd !== '') {
+            $codes[] = $gcd;
+        }
+        $rawEnt = strtoupper(trim((string) ($gudang->entity_cd ?? '')));
+        if ($rawEnt !== '') {
+            $codes[] = $rawEnt;
         }
 
         return array_values(array_unique(array_filter($codes)));
@@ -241,6 +254,46 @@ class HutangService
             ->where('deleted_st', false);
 
         $this->applyGudangScope($query, $user);
+
+        if (!empty($filters['gudang_id'])) {
+            $gudangId = (int) $filters['gudang_id'];
+            if ($user && !$user->isSuperAdmin() && !$user->canAccessGudang($gudangId)) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $selectedGudang = MstGudang::find($gudangId);
+                $entityCodes = $selectedGudang ? $this->resolveEntityCodesForGudang($selectedGudang) : [];
+                $hasMfi = in_array('MFI', $entityCodes, true);
+
+                $query->where(function (Builder $q) use ($gudangId, $entityCodes, $hasMfi) {
+                    $q->where('dat_hutang_hdr.gudang_id', $gudangId)
+                      ->orWhere(function (Builder $legacy) use ($gudangId, $entityCodes, $hasMfi) {
+                          $legacy->whereNull('dat_hutang_hdr.gudang_id')
+                              ->where(function (Builder $sub) use ($gudangId, $entityCodes, $hasMfi) {
+                                  $sub->whereHas('details.terima', function ($tq) use ($gudangId) {
+                                      $tq->where('gudang_id', $gudangId);
+                                  });
+
+                                  if (!empty($entityCodes)) {
+                                      $sub->orWhereIn(
+                                          DB::raw("UPPER(TRIM(COALESCE(dat_hutang_hdr.lokasi_pabrik, '')))"),
+                                          $entityCodes
+                                      );
+                                  }
+
+                                  if ($hasMfi) {
+                                      $sub->orWhere(function ($mfiLegacy) {
+                                          $mfiLegacy->where('dat_hutang_hdr.tipe_hutang', 'GAS_UTILITAS')
+                                              ->where(function ($lp) {
+                                                  $lp->whereNull('dat_hutang_hdr.lokasi_pabrik')
+                                                     ->orWhereRaw("TRIM(COALESCE(dat_hutang_hdr.lokasi_pabrik, '')) = ''");
+                                              });
+                                      });
+                                  }
+                              });
+                      });
+                });
+            }
+        }
 
         $statusPembayaran = $filters['status_pembayaran'] ?? $filters['status'] ?? null;
         if (!empty($statusPembayaran)) {

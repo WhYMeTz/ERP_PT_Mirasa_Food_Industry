@@ -50,6 +50,7 @@ function hasActiveInvoiceFilterParams(searchParams) {
         'search',
         'status_cd',
         'status_pembayaran',
+        'gudang_id',
         'supplier_id',
         'tipe_hutang',
         'status_pajak',

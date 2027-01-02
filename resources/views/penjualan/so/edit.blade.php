@@ -536,6 +536,21 @@
                     </div>
                 </div>
 
+                {{-- Soft Guardrail Warning: Harga di Bawah HPP (Non-Blocking) --}}
+                <div id="soBelowHppBanner" style="display: none; align-items: flex-start; gap: 0.65rem; padding: 0.75rem 0.9rem; margin-bottom: 0.85rem; background: #fef2f2; border: 1px solid #fecaca; border-left: 3px solid #dc2626; border-radius: 10px; color: #991b1b;">
+                    <svg width="17" height="17" fill="none" stroke="#dc2626" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink: 0; margin-top: 1px;">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                    </svg>
+                    <div style="font-size: 0.78rem; line-height: 1.45;">
+                        <div style="font-weight: 700; color: #7f1d1d;">
+                            Perhatian: <span class="hpp-alert-count">0</span> item di bawah standar HPP
+                        </div>
+                        <div style="color: #991b1b; margin-top: 2px;">
+                            Harga jual pada baris bertanda merah berada di bawah standar HPP. PO tetap dapat dilanjutkan dan akan tercatat otomatis untuk tinjauan pimpinan.
+                        </div>
+                    </div>
+                </div>
+
                 {{-- Action Buttons --}}
                 <div class="po-action-bar">
                     <a href="{{ route('penjualan.so.show', $order->so_id) }}" class="btn-dock-cancel">

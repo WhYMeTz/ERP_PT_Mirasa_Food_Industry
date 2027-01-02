@@ -26,6 +26,34 @@ class PemakaianService
     ) {}
 
     /**
+     * Terapkan penyekatan Lini Produksi secara dinamis dari Master Lini Produksi (nol hardcode).
+     */
+    public function applyAllowedLiniFilter($query, ?array $allowedLiniIds): void
+    {
+        if ($allowedLiniIds === null) {
+            return;
+        }
+
+        if (empty($allowedLiniIds)) {
+            $query->whereRaw('1 = 0');
+            return;
+        }
+
+        $allowedNames = MstLiniProduksi::whereIn('lini_id', $allowedLiniIds)
+            ->pluck('lini_nm')
+            ->filter()
+            ->values()
+            ->all();
+
+        $query->where(function ($lq) use ($allowedLiniIds, $allowedNames) {
+            $lq->whereIn('lini_id', $allowedLiniIds);
+            if (!empty($allowedNames)) {
+                $lq->orWhereIn('tujuan_pemakaian', $allowedNames);
+            }
+        });
+    }
+
+    /**
      * Mengambil daftar header pemakaian / pengeluaran barang.
      */
     public function getAllPaginated(
@@ -37,7 +65,8 @@ class PemakaianService
         ?string $endDate = null,
         ?string $status = null,
         ?string $kategori = null,
-        ?string $tipePemakaian = null
+        ?string $tipePemakaian = null,
+        ?array $allowedLiniIds = null
     ): LengthAwarePaginator {
         $query = DatPakaiHdr::with([
             'gudang',
@@ -58,6 +87,8 @@ class PemakaianService
         } elseif ($gudangId !== null) {
             $query->where('gudang_id', $gudangId);
         }
+
+        $this->applyAllowedLiniFilter($query, $allowedLiniIds);
 
         if (!empty($status)) {
             $query->where('status_st', strtoupper(trim($status)));
@@ -181,7 +212,8 @@ class PemakaianService
         ?string $endDate = null,
         ?string $kategori = null,
         ?string $status = null,
-        ?string $tipePemakaian = null
+        ?string $tipePemakaian = null,
+        ?array $allowedLiniIds = null
     ) {
         $query = DatPakaiDtl::with([
             'header.gudang',
@@ -192,13 +224,14 @@ class PemakaianService
             'barang.jenisBarang',
             'barang.satuanDasar',
         ])
-            ->whereHas('header', function ($q) use ($gudangId, $tujuan, $startDate, $endDate, $status, $tipePemakaian) {
+            ->whereHas('header', function ($q) use ($gudangId, $tujuan, $startDate, $endDate, $status, $tipePemakaian, $allowedLiniIds) {
                 $q->where('deleted_st', false);
                 if (is_array($gudangId)) {
                     $q->whereIn('gudang_id', $gudangId);
                 } elseif ($gudangId !== null) {
                     $q->where('gudang_id', $gudangId);
                 }
+                $this->applyAllowedLiniFilter($q, $allowedLiniIds);
                 if (!empty($status)) {
                     $q->where('status_st', strtoupper(trim($status)));
                 }
@@ -302,9 +335,10 @@ class PemakaianService
         ?string $endDate = null,
         ?string $kategori = null,
         ?string $status = null,
-        ?string $tipePemakaian = null
+        ?string $tipePemakaian = null,
+        ?array $allowedLiniIds = null
     ): LengthAwarePaginator {
-        $query = $this->buildBarangKeluarQuery($search, $gudangId, $tujuan, $startDate, $endDate, $kategori, $status, $tipePemakaian);
+        $query = $this->buildBarangKeluarQuery($search, $gudangId, $tujuan, $startDate, $endDate, $kategori, $status, $tipePemakaian, $allowedLiniIds);
         $paginated = $query->orderBy('pakaidtl_id', 'desc')->paginate($perPage);
 
         $items = $paginated->items();
@@ -325,9 +359,10 @@ class PemakaianService
         ?string $startDate = null,
         ?string $endDate = null,
         ?string $kategori = null,
-        ?string $status = null
+        ?string $status = null,
+        ?array $allowedLiniIds = null
     ) {
-        $items = $this->buildBarangKeluarQuery($search, $gudangId, $tujuan, $startDate, $endDate, $kategori, $status)
+        $items = $this->buildBarangKeluarQuery($search, $gudangId, $tujuan, $startDate, $endDate, $kategori, $status, null, $allowedLiniIds)
             ->orderBy('pakaidtl_id', 'desc')
             ->get();
 
@@ -404,16 +439,18 @@ class PemakaianService
         ?string $startDate = null,
         ?string $endDate = null,
         ?string $status = null,
-        ?string $tipePemakaian = null
+        ?string $tipePemakaian = null,
+        ?array $allowedLiniIds = null
     ): array {
         $query = DatPakaiDtl::with(['barang.satuanDasar', 'barang.jenisBarang'])
-            ->whereHas('header', function ($q) use ($gudangId, $tujuan, $startDate, $endDate, $status, $tipePemakaian) {
+            ->whereHas('header', function ($q) use ($gudangId, $tujuan, $startDate, $endDate, $status, $tipePemakaian, $allowedLiniIds) {
                 $q->where('deleted_st', false);
                 if (is_array($gudangId)) {
                     $q->whereIn('gudang_id', $gudangId);
                 } elseif ($gudangId !== null) {
                     $q->where('gudang_id', $gudangId);
                 }
+                $this->applyAllowedLiniFilter($q, $allowedLiniIds);
                 if (!empty($status)) {
                     $q->where('status_st', strtoupper(trim($status)));
                 }

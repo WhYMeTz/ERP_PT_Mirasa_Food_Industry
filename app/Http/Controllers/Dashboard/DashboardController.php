@@ -19,7 +19,8 @@ class DashboardController extends Controller
         $bolehProd  = $user->canAccessProduksi();
 
         if (!$bolehBeli && !$bolehJual && !$bolehProd) {
-            return redirect()->route('gudang.stok.index');
+            $fallbackRoute = $user->getDashboardRoute();
+            return redirect()->route($fallbackRoute === 'dashboard' ? 'no-access' : $fallbackRoute);
         }
 
         // Periode: default 1 Januari tahun berjalan s/d hari ini

@@ -62,6 +62,7 @@ class PemakaianController extends Controller
         $user = Auth::user();
         $allowedGudangIds = $user ? $user->getAllowedGudangIds() : [];
         $gudangList = $user ? $user->getAllowedGudangList() : collect();
+        $allowedLiniIds = ($user && $user->hasRestrictedLiniAccess()) ? $user->getAllowedLiniIds() : null;
 
         $requestedGudangId = $request->input('gudang_id') ? (int) $request->input('gudang_id') : null;
 
@@ -79,12 +80,12 @@ class PemakaianController extends Controller
         }
 
         if ($viewType === 'header') {
-            $dataList = $this->pemakaianService->getAllPaginated($perPage, $search, $effectiveGudang, $tujuan, $startDate, $endDate, $status, $kategori, $tipePemakaian);
+            $dataList = $this->pemakaianService->getAllPaginated($perPage, $search, $effectiveGudang, $tujuan, $startDate, $endDate, $status, $kategori, $tipePemakaian, $allowedLiniIds);
         } else {
-            $dataList = $this->pemakaianService->getBarangKeluarListPaginated($perPage, $search, $effectiveGudang, $tujuan, $startDate, $endDate, $kategori, $status, $tipePemakaian);
+            $dataList = $this->pemakaianService->getBarangKeluarListPaginated($perPage, $search, $effectiveGudang, $tujuan, $startDate, $endDate, $kategori, $status, $tipePemakaian, $allowedLiniIds);
         }
 
-        $ringkasan = $this->pemakaianService->getRingkasanPengeluaran($effectiveGudang, $tujuan, $startDate, $endDate, $status, $tipePemakaian);
+        $ringkasan = $this->pemakaianService->getRingkasanPengeluaran($effectiveGudang, $tujuan, $startDate, $endDate, $status, $tipePemakaian, $allowedLiniIds);
 
         $hasActiveFilter = trim((string) ($search ?? '')) !== ''
             || !empty($gudangId)
@@ -103,6 +104,7 @@ class PemakaianController extends Controller
         } elseif ($effectiveGudang !== null) {
             $rawCountsQuery->where('gudang_id', $effectiveGudang);
         }
+        $this->pemakaianService->applyAllowedLiniFilter($rawCountsQuery, $allowedLiniIds);
 
         $rawCounts = $rawCountsQuery->selectRaw("
             COUNT(*) as total_dokumen,
@@ -120,9 +122,10 @@ class PemakaianController extends Controller
             'total_biaya'  => (float) ($ringkasan['grand_total_nilai'] ?? 0),
         ];
 
-        // Ambil daftar tujuan murni dari Master Lini Produksi aktif
+        // Ambil daftar tujuan murni dari Master Lini Produksi aktif sesuai penugasan lini user
         $tujuanOptions = MstLiniProduksi::where('deleted_st', false)
             ->where('active_st', true)
+            ->when($allowedLiniIds !== null, fn ($q) => $q->whereIn('lini_id', $allowedLiniIds))
             ->orderBy('lini_id', 'asc')
             ->pluck('lini_nm')
             ->values()
@@ -165,10 +168,30 @@ class PemakaianController extends Controller
     }
 
     /**
+     * Validasi akses perusahaan & lini produksi secara dinamis pada dokumen pemakaian (SPK).
+     */
+    private function assertCanAccessPakai(?\App\Models\User $user, DatPakaiHdr $pakai): void
+    {
+        if (!$user || $user->isSuperAdmin()) {
+            return;
+        }
+
+        if ($pakai->gudang_id && !$user->canAccessGudang((int) $pakai->gudang_id)) {
+            abort(403, 'Anda tidak memiliki akses ke dokumen perusahaan/gudang ini.');
+        }
+
+        if (!$user->canAccessLini($pakai->lini_id ? (int) $pakai->lini_id : null, $pakai->tujuan_pemakaian)) {
+            abort(403, 'Anda tidak memiliki akses ke dokumen lini produksi ini.');
+        }
+    }
+
+    /**
      * Ambil master data bersama untuk form Create & Edit pemakaian bahan.
      */
     private function getPemakaianFormMasterData(): array
     {
+        $user = Auth::user();
+        $allowedLiniIds = ($user && $user->hasRestrictedLiniAccess()) ? $user->getAllowedLiniIds() : null;
         $barangList = MstBarang::active()
             ->whereDoesntHave('jenisBarang', fn($q) => $q->where('jenis_barang_cd', 'FG'))
             ->with(['satuanDasar', 'jenisBarang'])
@@ -198,6 +221,7 @@ class PemakaianController extends Controller
 
         $liniList = MstLiniProduksi::where('deleted_st', false)
             ->where('active_st', true)
+            ->when($allowedLiniIds !== null, fn ($q) => $q->whereIn('lini_id', $allowedLiniIds))
             ->orderBy('kategori_lini', 'desc')
             ->orderBy('lini_nm', 'asc')
             ->get();
@@ -264,7 +288,18 @@ class PemakaianController extends Controller
     public function store(StorePemakaianRequest $request): RedirectResponse|JsonResponse
     {
         try {
-            $header = $this->pemakaianService->store($request->validated());
+            $validated = $request->validated();
+            $user = Auth::user();
+            if ($user && !$user->isSuperAdmin()) {
+                if (!empty($validated['gudang_id']) && !$user->canAccessGudang((int) $validated['gudang_id'])) {
+                    abort(403, 'Anda tidak memiliki akses ke perusahaan/gudang yang dipilih.');
+                }
+                if (!$user->canAccessLini(!empty($validated['lini_id']) ? (int) $validated['lini_id'] : null, $validated['tujuan_pemakaian'] ?? null)) {
+                    abort(403, 'Anda tidak memiliki akses untuk membuat SPK pada lini produksi yang dipilih.');
+                }
+            }
+
+            $header = $this->pemakaianService->store($validated);
 
             $msg = "Dokumen pengeluaran {$header->pakai_no} berhasil disimpan. Stok fisik gudang telah langsung dipotong secara real-time.";
 
@@ -296,6 +331,7 @@ class PemakaianController extends Controller
     public function edit(int $id): View|RedirectResponse
     {
         $pakai = $this->pemakaianService->getById($id);
+        $this->assertCanAccessPakai(Auth::user(), $pakai);
         $pakai->loadMissing(['details.barang.satuanDasar', 'gudang', 'lini']);
 
         if ($pakai->status_st === 'POSTED') {
@@ -368,6 +404,16 @@ class PemakaianController extends Controller
 
         try {
             $user = Auth::user();
+            $existingPakai = $this->pemakaianService->getById($id);
+            $this->assertCanAccessPakai($user, $existingPakai);
+            if ($user && !$user->isSuperAdmin()) {
+                if (!$user->canAccessGudang((int) $validated['gudang_id'])) {
+                    abort(403, 'Anda tidak memiliki akses ke perusahaan/gudang yang dipilih.');
+                }
+                if (!$user->canAccessLini(!empty($validated['lini_id']) ? (int) $validated['lini_id'] : null, $validated['tujuan_pemakaian'] ?? null)) {
+                    abort(403, 'Anda tidak memiliki akses ke lini produksi yang dipilih.');
+                }
+            }
             $header = $this->pemakaianService->update($id, $validated, $user);
 
             if (!empty($header->no_changes)) {
@@ -418,6 +464,7 @@ class PemakaianController extends Controller
     {
         try {
             $user = Auth::user();
+            $this->assertCanAccessPakai($user, $this->pemakaianService->getById($id));
             $header = $this->pemakaianService->postPemakaian($id, $user);
 
             $msg = "Dokumen pemakaian {$header->pakai_no} BERHASIL DIPOSTING! Status dokumen telah diperbarui.";
@@ -451,6 +498,7 @@ class PemakaianController extends Controller
     {
         try {
             $user = Auth::user();
+            $this->assertCanAccessPakai($user, $this->pemakaianService->getById($id));
             $this->pemakaianService->delete($id, $user);
 
             $msg = "Dokumen pengeluaran DRAFT berhasil dibatalkan dan stok fisik barang telah dikembalikan ke gudang (reversal).";
@@ -482,6 +530,7 @@ class PemakaianController extends Controller
     public function show(int $id, ?Request $request = null): View|JsonResponse
     {
         $pakai = $this->pemakaianService->getById($id);
+        $this->assertCanAccessPakai(Auth::user(), $pakai);
 
         if (request()->wantsJson() || request()->ajax()) {
             $pakai->loadMissing([
@@ -854,6 +903,7 @@ class PemakaianController extends Controller
 
         $user = Auth::user();
         $allowedGudangIds = $user ? $user->getAllowedGudangIds() : [];
+        $allowedLiniIds = ($user && $user->hasRestrictedLiniAccess()) ? $user->getAllowedLiniIds() : null;
 
         if ($gudangId !== null) {
             $effectiveGudang = ($user && !$user->canAccessGudang($gudangId)) ? $allowedGudangIds : $gudangId;
@@ -868,7 +918,8 @@ class PemakaianController extends Controller
             $startDate,
             $endDate,
             $kategori,
-            $status
+            $status,
+            $allowedLiniIds
         );
 
         $gudangNm = $gudangId ? MstGudang::find($gudangId)?->gudang_nm : null;
@@ -903,6 +954,7 @@ class PemakaianController extends Controller
     public function exportPdf(int $id): Response
     {
         $pakai = $this->pemakaianService->getById($id);
+        $this->assertCanAccessPakai(Auth::user(), $pakai);
 
         $logoPath = public_path('images/logo.png');
         $logoBase64 = null;
@@ -940,6 +992,7 @@ class PemakaianController extends Controller
 
         $user = Auth::user();
         $allowedGudangIds = $user ? $user->getAllowedGudangIds() : [];
+        $allowedLiniIds = ($user && $user->hasRestrictedLiniAccess()) ? $user->getAllowedLiniIds() : null;
 
         if ($gudangId !== null) {
             $effectiveGudang = ($user && !$user->canAccessGudang($gudangId)) ? $allowedGudangIds : $gudangId;
@@ -954,7 +1007,8 @@ class PemakaianController extends Controller
             $startDate,
             $endDate,
             $kategori,
-            $status
+            $status,
+            $allowedLiniIds
         );
 
         $gudangNm  = $gudangId ? MstGudang::find($gudangId)?->gudang_nm : null;

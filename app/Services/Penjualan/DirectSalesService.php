@@ -214,9 +214,19 @@ class DirectSalesService
             ];
         }
 
+        $latestHpps = \App\Models\Produksi\DatPackagingHdr::where('status_cd', 'POSTED')
+            ->where('deleted_st', false)
+            ->where('hpp_per_karton', '>', 0)
+            ->orderBy('pack_tgl', 'desc')
+            ->orderBy('pack_id', 'desc')
+            ->get(['barang_jadi_id', 'hpp_per_karton'])
+            ->groupBy('barang_jadi_id')
+            ->map(fn ($group) => (float) $group->first()->hpp_per_karton);
+
         foreach ($barangs as $b) {
             $b->stocks_by_gudang = $stockMatrix[$b->barang_id] ?? [];
             $b->batches_by_gudang = $batchMatrix[$b->barang_id] ?? [];
+            $b->latest_hpp = (float) ($latestHpps[$b->barang_id] ?? ($b->harga_beli_standar ?? 0));
             if ($defaultGudangId) {
                 $b->ready_stock = (float) ($b->stocks_by_gudang[$defaultGudangId] ?? 0);
             } else {
@@ -391,6 +401,40 @@ class DirectSalesService
                 if (!empty($data['catatan_txt'])) {
                     $catatanTransaksi .= " | " . $data['catatan_txt'];
                 }
+            }
+
+            $belowHppWarnings = [];
+            $fifoSkipWarnings = [];
+            foreach ($calculatedItems as $ci) {
+                $bObj = $ci['barang'];
+                $hppVal = (float) ($bObj->latest_hpp ?: ($bObj->harga_beli_standar ?? 0));
+                if ($hppVal > 0 && $ci['harga_satuan'] < $hppVal) {
+                    $selisih = $hppVal - $ci['harga_satuan'];
+                    $belowHppWarnings[] = "{$bObj->barang_nm} (Jual: Rp " . number_format($ci['harga_satuan'], 0, ',', '.') . " < HPP: Rp " . number_format($hppVal, 0, ',', '.') . ", Selisih: -Rp " . number_format($selisih, 0, ',', '.') . ")";
+                    \Illuminate\Support\Facades\Log::warning("Penjualan Langsung di bawah HPP: {$bObj->barang_nm} [ID: {$bObj->barang_id}], Jual: {$ci['harga_satuan']}, HPP: {$hppVal}");
+                }
+
+                if (!empty($ci['batch_no'])) {
+                    $oldestBatch = DatStokBatch::where('gudang_id', $gudangId)
+                        ->where('barang_id', $bObj->barang_id)
+                        ->where('deleted_st', false)
+                        ->where('sisa_qty', '>', 0)
+                        ->orderByRaw('expired_tgl ASC NULLS LAST')
+                        ->orderBy('created_at', 'asc')
+                        ->first(['batch_no', 'expired_tgl', 'sisa_qty']);
+
+                    if ($oldestBatch && $oldestBatch->batch_no !== $ci['batch_no']) {
+                        $expInfo = $oldestBatch->expired_tgl ? ' Exp ' . date('d/m/Y', strtotime((string) $oldestBatch->expired_tgl)) : '';
+                        $fifoSkipWarnings[] = "{$bObj->barang_nm} (Pilih: {$ci['batch_no']}, Lewati FIFO/FEFO: {$oldestBatch->batch_no}{$expInfo})";
+                        \Illuminate\Support\Facades\Log::warning("Penjualan Langsung melewati FIFO/FEFO: {$bObj->barang_nm} [ID: {$bObj->barang_id}], Pilih: {$ci['batch_no']}, Prioritas: {$oldestBatch->batch_no}");
+                    }
+                }
+            }
+            if (!empty($belowHppWarnings)) {
+                $catatanTransaksi .= "\n[AUDIT HARGA DI BAWAH HPP]: " . implode('; ', $belowHppWarnings);
+            }
+            if (!empty($fifoSkipWarnings)) {
+                $catatanTransaksi .= "\n[AUDIT LEWATI FIFO/FEFO]: " . implode('; ', $fifoSkipWarnings);
             }
 
             // 3. TAHAP 1: Simpan Sales Order (Status Langsung COMPLETED)

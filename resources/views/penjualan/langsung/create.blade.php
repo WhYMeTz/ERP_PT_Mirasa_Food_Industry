@@ -146,7 +146,8 @@
                                         <option value="" data-price="0" data-stock="0">-- Pilih Produk Jadi --</option>
                                         @foreach ($products as $prod)
                                             <option value="{{ $prod->barang_id }}"
-                                                data-price="{{ $prod->harga_jual ?? 0 }}"
+                                                data-price="{{ $prod->harga_jual ?: ($prod->harga_beli_standar ?? 0) }}"
+                                                data-hpp="{{ $prod->latest_hpp ?? 0 }}"
                                                 data-stock="{{ $prod->ready_stock }}"
                                                 data-stocks='@json($prod->stocks_by_gudang)'
                                                 data-batches='@json($prod->batches_by_gudang)'
@@ -174,6 +175,12 @@
                                 </td>
                                 <td>
                                     <input type="number" name="items[0][harga_satuan]" class="ds-ctrl price-input" value="0" min="0" step="any" style="text-align: right; font-weight: 600;" required>
+                                    <div class="item-hpp-warning" style="display: none; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 4px; font-size: 0.7rem; font-weight: 700; color: #dc2626; line-height: 1.2;" title="Harga jual berada di bawah standar HPP. Transaksi tetap dapat dilanjutkan dan tercatat pada audit pimpinan.">
+                                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink: 0;">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                                        </svg>
+                                        <span>Di bawah standar HPP</span>
+                                    </div>
                                 </td>
                                 <td>
                                     <input type="number" name="items[0][diskon_persen]" class="ds-ctrl disc-input" value="0" min="0" max="100" step="0.1" style="text-align: center;">
@@ -246,10 +253,14 @@
                     </div>
                 </div>
 
+                @php
+                    $activeSalesPpnRate = \App\Models\MasterData\MstPajak::getActiveSalesPpnRate();
+                    $activeSalesPpnFmt = rtrim(rtrim(number_format($activeSalesPpnRate, 2, ',', '.'), '0'), ',');
+                @endphp
                 <div class="ds-financial-row">
                     <label style="display: flex; align-items: center; gap: 0.45rem; font-size: 0.8125rem; color: #334155; cursor: pointer; font-weight: 600; margin: 0;">
                         <input type="checkbox" name="is_ppn" id="isPpnCheck" value="1" style="accent-color: #0f172a; width: 16px; height: 16px;">
-                        <span>Kenakan PPN (11%)</span>
+                        <span>Kenakan PPN ({{ $activeSalesPpnFmt }}%)</span>
                     </label>
                     <span id="displayPpnStatus" style="font-size: 0.75rem; color: #64748b; font-weight: 600;">Non-PPN</span>
                 </div>
@@ -260,7 +271,7 @@
                 </div>
 
                 <div class="ds-financial-row" id="rowPpn" style="display: none;">
-                    <span style="font-weight: 600; color: #334155;">Pajak Pertambahan Nilai (PPN 11%)</span>
+                    <span style="font-weight: 600; color: #334155;">Pajak Pertambahan Nilai (PPN {{ $activeSalesPpnFmt }}%)</span>
                     <span id="displayPpn" style="font-weight: 700; font-family: monospace; color: #0f172a; font-size: 0.95rem;">+ Rp 0</span>
                 </div>
 
@@ -272,6 +283,36 @@
                     </div>
                     <div class="ds-grand-total-val" id="displayGrandTotal" data-grand-total="0">
                         Rp 0
+                    </div>
+                </div>
+
+                {{-- Soft Guardrail Warning: Harga di Bawah HPP (Non-Blocking) --}}
+                <div id="dsBelowHppBanner" style="display: none; align-items: flex-start; gap: 0.65rem; padding: 0.75rem 0.9rem; margin-bottom: 0.85rem; background: #fef2f2; border: 1px solid #fecaca; border-left: 3px solid #dc2626; border-radius: 10px; color: #991b1b;">
+                    <svg width="17" height="17" fill="none" stroke="#dc2626" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink: 0; margin-top: 1px;">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                    </svg>
+                    <div style="font-size: 0.78rem; line-height: 1.45;">
+                        <div style="font-weight: 700; color: #7f1d1d;">
+                            Perhatian: <span class="hpp-alert-count">0</span> item di bawah standar HPP
+                        </div>
+                        <div style="color: #991b1b; margin-top: 2px;">
+                            Harga jual pada baris bertanda merah berada di bawah standar HPP. Transaksi tetap dapat dilanjutkan dan akan tercatat otomatis dalam audit pimpinan.
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Soft Guardrail Warning: Lewati Batch FIFO/FEFO (Non-Blocking) --}}
+                <div id="dsFifoSkipBanner" style="display: none; align-items: flex-start; gap: 0.65rem; padding: 0.75rem 0.9rem; margin-bottom: 0.85rem; background: #fffbeb; border: 1px solid #fde68a; border-left: 3px solid #d97706; border-radius: 10px; color: #92400e;">
+                    <svg width="17" height="17" fill="none" stroke="#d97706" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink: 0; margin-top: 1px;">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                    </svg>
+                    <div style="font-size: 0.78rem; line-height: 1.45;">
+                        <div style="font-weight: 700; color: #78350f;">
+                            Perhatian: <span class="fifo-alert-count">0</span> item melewati urutan batch FIFO/FEFO
+                        </div>
+                        <div style="color: #92400e; margin-top: 2px;">
+                            Terdapat produk yang tidak mengambil batch prioritas tertua. Transaksi tetap dapat dilanjutkan dan akan tercatat otomatis dalam audit FIFO/FEFO.
+                        </div>
                     </div>
                 </div>
 
@@ -298,7 +339,8 @@
             <option value="" data-price="0" data-stock="0">-- Pilih Produk Jadi --</option>
             @foreach ($products as $prod)
                 <option value="{{ $prod->barang_id }}"
-                    data-price="{{ $prod->harga_jual ?? 0 }}"
+                    data-price="{{ $prod->harga_jual ?: ($prod->harga_beli_standar ?? 0) }}"
+                    data-hpp="{{ $prod->latest_hpp ?? 0 }}"
                     data-stock="{{ $prod->ready_stock }}"
                     data-stocks='@json($prod->stocks_by_gudang)'
                     data-batches='@json($prod->batches_by_gudang)'
@@ -326,6 +368,12 @@
     </td>
     <td>
         <input type="number" name="items[__INDEX__][harga_satuan]" class="ds-ctrl price-input" value="0" min="0" step="any" style="text-align: right; font-weight: 600;" required>
+        <div class="item-hpp-warning" style="display: none; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 4px; font-size: 0.7rem; font-weight: 700; color: #dc2626; line-height: 1.2;" title="Harga jual berada di bawah standar HPP. Transaksi tetap dapat dilanjutkan dan tercatat pada audit pimpinan.">
+            <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink: 0;">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+            </svg>
+            <span>Di bawah standar HPP</span>
+        </div>
     </td>
     <td>
         <input type="number" name="items[__INDEX__][diskon_persen]" class="ds-ctrl disc-input" value="0" min="0" max="100" step="0.1" style="text-align: center;">

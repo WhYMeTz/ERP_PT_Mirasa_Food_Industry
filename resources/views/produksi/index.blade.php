@@ -185,23 +185,45 @@
                            class="po-search-input">
                 </div>
 
-                <select name="pabrik" id="filterPabrikSelect" class="po-select-control" title="Lokasi / Entitas Pabrik">
-                    <option value="ALL" {{ ($pabrikFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lokasi Pabrik</option>
-                    @foreach(($entitasOptions ?? []) as $ent)
-                        <option value="{{ $ent['code'] }}" {{ ($pabrikFilter ?? 'ALL') === $ent['code'] ? 'selected' : '' }}>
-                            {{ $ent['label'] }}
-                        </option>
-                    @endforeach
-                </select>
+                @if(count($entitasOptions ?? []) === 1)
+                    @php $singleEnt = $entitasOptions[0]; @endphp
+                    <input type="hidden" name="pabrik" id="filterPabrikSelect" value="{{ $singleEnt['code'] }}">
+                    <span title="Cakupan entitas akun Anda" style="display: inline-flex; align-items: center; gap: 0.4rem; height: 38px; padding: 0 0.8rem; border-radius: 8px; background: #f8fafc; border: 1px solid #cbd5e1; color: #0f172a; font-size: 0.8rem; font-weight: 600; white-space: nowrap; flex-shrink: 0;">
+                        <svg width="13" height="13" fill="none" stroke="#475569" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                        </svg>
+                        <span>{{ $singleEnt['label'] }}</span>
+                    </span>
+                @else
+                    <select name="pabrik" id="filterPabrikSelect" class="po-select-control" title="Lokasi / Entitas Pabrik">
+                        <option value="ALL" {{ ($pabrikFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lokasi Pabrik</option>
+                        @foreach(($entitasOptions ?? []) as $ent)
+                            <option value="{{ $ent['code'] }}" {{ ($pabrikFilter ?? 'ALL') === $ent['code'] ? 'selected' : '' }}>
+                                {{ $ent['label'] }}
+                            </option>
+                        @endforeach
+                    </select>
+                @endif
 
-                <select name="lini" id="filterLiniSelect" class="po-select-control" title="Lini Produksi (Master Lini)">
-                    <option value="ALL" {{ ($liniFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lini</option>
-                    @foreach(($liniOptions ?? []) as $liniOpt)
-                        <option value="{{ $liniOpt['code'] }}" {{ ($liniFilter ?? 'ALL') === $liniOpt['code'] ? 'selected' : '' }}>
-                            {{ $liniOpt['name'] }}
-                        </option>
-                    @endforeach
-                </select>
+                @if(count($liniOptions ?? []) === 1)
+                    @php $singleLini = $liniOptions[0]; @endphp
+                    <input type="hidden" name="lini" id="filterLiniSelect" value="{{ $singleLini['code'] }}">
+                    <span title="Cakupan lini produksi akun Anda" style="display: inline-flex; align-items: center; gap: 0.4rem; height: 38px; padding: 0 0.8rem; border-radius: 8px; background: #f8fafc; border: 1px solid #cbd5e1; color: #0f172a; font-size: 0.8rem; font-weight: 600; white-space: nowrap; flex-shrink: 0;">
+                        <svg width="13" height="13" fill="none" stroke="#475569" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+                        </svg>
+                        <span>{{ $singleLini['name'] }}</span>
+                    </span>
+                @else
+                    <select name="lini" id="filterLiniSelect" class="po-select-control" title="Lini Produksi (Master Lini)">
+                        <option value="ALL" {{ ($liniFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lini</option>
+                        @foreach(($liniOptions ?? []) as $liniOpt)
+                            <option value="{{ $liniOpt['code'] }}" {{ ($liniFilter ?? 'ALL') === $liniOpt['code'] ? 'selected' : '' }}>
+                                {{ $liniOpt['name'] }}
+                            </option>
+                        @endforeach
+                    </select>
+                @endif
 
                 <select class="po-select-control" onchange="applyQuickPeriode(this.value)" title="Periode Cepat">
                     <option value="all" {{ $curPeriode === 'all' ? 'selected' : '' }}>Semua Periode</option>

@@ -229,7 +229,7 @@ function initCustomerListener() {
         // Sync product options according to customer classification
         syncProductOptionsForCustomer(klasifikasi);
 
-        // Sinkronisasi ulang harga kontrak tier pelanggan ke baris-baris produk yang sudah ada di tabel
+        // Hanya isi harga default Master Barang pada baris yang harganya masih 0 saat ganti customer (tidak menimpa harga manual)
         const MASTER_BARANG = window.soConfig?.barangs || [];
         document.querySelectorAll('#itemsBody tr').forEach(r => {
             const selBarang = r.querySelector('.item-barang-select');
@@ -240,9 +240,11 @@ function initCustomerListener() {
 
             const b = MASTER_BARANG.find(item => item.barang_id == opt.value);
             if (b) {
-                const tierPrice = resolveProductTierPrice(b, selected);
-                opt.setAttribute('data-harga', tierPrice);
-                inHarga.value = tierPrice;
+                const defaultPrice = resolveProductTierPrice(b, selected);
+                opt.setAttribute('data-harga', defaultPrice);
+                if (!parseFloat(inHarga.value)) {
+                    inHarga.value = defaultPrice;
+                }
                 calculateRow(r);
                 updatePriceMarginIndicator(r);
             }
@@ -570,31 +572,51 @@ function syncProductOptionsForCustomer(klasifikasi) {
     });
 }
 
-// Resolusi Harga Jual Berdasarkan Kolom harga_tier_cd di Master Customer (Single Source of Truth)
-function resolveProductTierPrice(b, custOption) {
+// Resolusi Harga Jual Default dari Master Data Barang (Harga Jual Standar -> fallback Harga Beli Standar)
+function resolveProductTierPrice(b) {
     if (!b) return 0;
-    if (!custOption) return parseFloat(b.harga_jual || b.harga_beli_standar || 0);
-
-    const tier = (custOption.getAttribute('data-harga-tier') || 'UMUM').toUpperCase();
-    const tierColumnMap = {
-        ALFAMIDI: 'harga_jual_alfamidi',
-        IDM_ALFA: 'harga_jual_idm_alfa',
-        IFM_CKL:  'harga_jual_ifm_ckl',
-        IFM_SMG:  'harga_jual_ifm_smg',
-    };
-
-    const col = tierColumnMap[tier];
-    if (col && b[col] && parseFloat(b[col]) > 0) {
-        return parseFloat(b[col]);
-    }
-
-    // Default umum / agen
     return parseFloat(b.harga_jual || b.harga_beli_standar || 0);
 }
 
-// Margin & HPP dianalisis di Portal Atasan (Verifikasi PO Penjualan), bukan di form input Admin Penjualan.
-function updatePriceMarginIndicator() {
-    // intentionally no-op
+// Soft Guardrail: Peringatan Visual Danger jika Harga Jual di Bawah Standar HPP (tanpa membocorkan nominal HPP, tidak memblokir simpan)
+function updatePriceMarginIndicator(tr) {
+    if (tr) {
+        const selBarang = tr.querySelector('.item-barang-select');
+        const inHarga = tr.querySelector('.item-harga');
+        const warnEl = tr.querySelector('.item-hpp-warning');
+        if (selBarang && inHarga) {
+            const opt = selBarang.options[selBarang.selectedIndex];
+            const hasProduct = !!(opt && opt.value);
+            const hpp = hasProduct ? parseFloat(opt.getAttribute('data-hpp') || 0) : 0;
+            const harga = parseFloat(inHarga.value);
+            const isBelowHpp = hasProduct && hpp > 0 && !isNaN(harga) && harga < hpp;
+
+            inHarga.classList.toggle('is-below-hpp', isBelowHpp);
+            if (warnEl) {
+                warnEl.style.display = isBelowHpp ? 'flex' : 'none';
+            }
+            tr.dataset.belowHpp = isBelowHpp ? '1' : '0';
+        }
+    }
+    refreshSoBelowHppSummary();
+}
+
+function refreshSoBelowHppSummary() {
+    const banner = document.getElementById('soBelowHppBanner');
+    if (!banner) return;
+
+    const belowRows = Array.from(document.querySelectorAll('#itemsBody tr')).filter(
+        r => r.dataset.belowHpp === '1'
+    );
+    const count = belowRows.length;
+
+    if (count > 0) {
+        const countEl = banner.querySelector('.hpp-alert-count');
+        if (countEl) countEl.textContent = String(count);
+        banner.style.display = 'flex';
+    } else {
+        banner.style.display = 'none';
+    }
 }
 
 // Tambah Baris Baru pada Tabel Inputan
@@ -729,6 +751,12 @@ function addRow(data = {}) {
         </td>
         <td>
             <input type="number" step="any" min="0" name="items[${idx}][harga_satuan]" value="${data.harga_satuan || 0}" required class="form-control item-harga" style="text-align: right; font-variant-numeric: tabular-nums; font-weight: 600;">
+            <div class="item-hpp-warning" style="display: none; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 4px; font-size: 0.7rem; font-weight: 700; color: #dc2626; line-height: 1.2;" title="Harga jual berada di bawah standar HPP. Transaksi tetap dapat dilanjutkan dan tercatat pada audit pimpinan.">
+                <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink: 0;">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                </svg>
+                <span>Di bawah standar HPP</span>
+            </div>
         </td>
         <td>
             <input type="number" step="any" min="0" max="100" name="items[${idx}][diskon_persen]" value="${data.diskon_persen !== undefined ? data.diskon_persen : 0}" class="form-control item-diskon" style="text-align: right;">
@@ -884,11 +912,14 @@ function addRow(data = {}) {
         });
     });
 
-    btnRemove.addEventListener('click', function() {
-        tr.remove();
-        renumberRows();
-        calculateGrandTotal();
-    });
+    if (btnRemove) {
+        btnRemove.addEventListener('click', function() {
+            tr.remove();
+            renumberRows();
+            calculateGrandTotal();
+            refreshSoBelowHppSummary();
+        });
+    }
 
     calculateRow(tr);
     updatePriceMarginIndicator(tr);

@@ -372,7 +372,7 @@
                             <th style="padding: 0.75rem 0.85rem; min-width: 175px; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em;">Gudang Simpan</th>
                             <th style="padding: 0.75rem 0.85rem; min-width: 240px; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em;">Produk &amp; Varian (WIP)</th>
                             <th style="padding: 0.75rem 0.85rem; width: 155px; text-align: right; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em;">Total Output Netto</th>
-                            <th style="padding: 0.75rem 0.85rem; width: 140px; text-align: center; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em;">Status</th>
+                            <th style="padding: 0.75rem 0.85rem; width: 165px; text-align: center; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em;">Status</th>
                             <th style="padding: 0.75rem 0.85rem; width: 92px; text-align: right; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em;">Aksi</th>
                         </tr>
                     </thead>
@@ -522,14 +522,63 @@
 
                                 {{-- 7. STATUS --}}
                                 <td style="padding: 0.85rem 0.85rem; text-align: center; vertical-align: middle;">
-                                    @if($prod->status_cd === 'PENDING_VERIF')
-                                        <span style="display: inline-block; font-size: 0.7rem; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; padding: 0.16rem 0.6rem; border-radius: 999px; font-weight: 600; white-space: nowrap;">Menunggu Gudang</span>
-                                    @elseif($prod->status_cd === 'PARTIAL_VERIF')
-                                        <span style="display: inline-block; font-size: 0.7rem; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 0.16rem 0.6rem; border-radius: 999px; font-weight: 600; white-space: nowrap;">Verif Sebagian</span>
-                                    @elseif($prod->status_cd === 'POSTED')
-                                        <span style="display: inline-block; font-size: 0.7rem; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 0.16rem 0.6rem; border-radius: 999px; font-weight: 600; white-space: nowrap;">Terverifikasi</span>
+                                    @php
+                                        $prodStatusUp = strtoupper((string) ($prod->status_cd ?? ''));
+                                        $prodIsHppFinal = (bool) ($prod->is_hpp_final ?? false);
+                                    @endphp
+                                    @if(in_array($prodStatusUp, ['VOID', 'CANCELLED'], true))
+                                        <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem; background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 0.18rem 0.6rem; border-radius: 9999px; font-weight: 700; white-space: nowrap;">
+                                            <span style="width: 6px; height: 6px; border-radius: 50%; background: #dc2626;"></span>
+                                            <span>Dibatalkan</span>
+                                        </span>
                                     @else
-                                        <span style="display: inline-block; font-size: 0.7rem; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 0.16rem 0.6rem; border-radius: 999px; font-weight: 600; white-space: nowrap;">{{ $prod->status_cd }}</span>
+                                        @php
+                                            $kgFmt = rtrim(rtrim(number_format($totalDocKg, 2, ',', '.'), '0'), ',') ?: '0';
+                                            $stepSetorState = $prodStatusUp === 'DRAFT' ? 'active' : 'done';
+                                            $stepVerifState = match ($prodStatusUp) {
+                                                'POSTED' => 'done',
+                                                'PARTIAL_VERIF' => 'active',
+                                                default => 'pending',
+                                            };
+                                            $stepHppState = $prodIsHppFinal ? 'done' : 'pending';
+
+                                            $prodSteps = [
+                                                [
+                                                    'label' => 'Setor Output',
+                                                    'short_label' => 'Setor',
+                                                    'icon' => 'box',
+                                                    'state' => $stepSetorState,
+                                                    'tooltip' => $stepSetorState === 'done' ? 'Setor: Output produksi sudah diinput' : 'Setor: Masih draft',
+                                                ],
+                                                [
+                                                    'label' => 'Verifikasi Gudang',
+                                                    'short_label' => 'Verif',
+                                                    'icon' => 'clipboard',
+                                                    'state' => $stepVerifState,
+                                                    'tooltip' => match ($stepVerifState) {
+                                                        'done' => 'Verif: Sudah diverifikasi gudang penuh',
+                                                        'active' => 'Verif: Verifikasi gudang sebagian',
+                                                        default => 'Verif: Menunggu verifikasi gudang',
+                                                    },
+                                                ],
+                                                [
+                                                    'label' => 'HPP Final',
+                                                    'short_label' => 'HPP',
+                                                    'icon' => 'check',
+                                                    'state' => $stepHppState,
+                                                    'tooltip' => $stepHppState === 'done' ? 'HPP: Kalkulasi HPP sudah final' : 'HPP: Belum difinalisasi',
+                                                ],
+                                            ];
+
+                                            $prodSubtext = match (true) {
+                                                $prodStatusUp === 'DRAFT' => 'Draft • ' . $kgFmt . ' Kg',
+                                                $prodStatusUp === 'PARTIAL_VERIF' => 'Verif Sebagian • ' . $kgFmt . ' Kg',
+                                                $prodStatusUp === 'POSTED' && $prodIsHppFinal => 'Terverifikasi • HPP Final',
+                                                $prodStatusUp === 'POSTED' => 'Terverifikasi • ' . $kgFmt . ' Kg',
+                                                default => 'Menunggu Gudang • ' . $kgFmt . ' Kg',
+                                            };
+                                        @endphp
+                                        <x-row-stepper :steps="$prodSteps" :subtext="$prodSubtext" align="center" />
                                     @endif
                                 </td>
 

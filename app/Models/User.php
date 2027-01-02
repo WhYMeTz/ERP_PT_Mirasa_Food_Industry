@@ -741,6 +741,16 @@ class User extends Authenticatable
         return $this->isSuperAdmin() || $this->canDo('stok_view');
     }
 
+    public function canViewStokHarga(): bool
+    {
+        return $this->hasPermission('stok_lihat_harga');
+    }
+
+    public function canViewStokNilai(): bool
+    {
+        return $this->hasPermission('stok_lihat_nilai');
+    }
+
     /**
      * Hak akses Adjustment Stok (Koreksi Opname Bahan)
      */

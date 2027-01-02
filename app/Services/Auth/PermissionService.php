@@ -108,7 +108,9 @@ class PermissionService
                     'label'   => 'Stok Bahan Baku & Penolong',
                     'desc'    => 'Mencakup Kartu Stok Bahan dan Rekap Saldo & Nilai persediaan secara real-time.',
                     'actions' => [
-                        'view' => ['key' => 'stok_view', 'label' => 'Buka / Lihat Stok'],
+                        'view'        => ['key' => 'stok_view',        'label' => 'Buka / Lihat Stok'],
+                        'lihat_harga' => ['key' => 'stok_lihat_harga', 'label' => 'Lihat Harga Satuan di Modul Stok'],
+                        'lihat_nilai' => ['key' => 'stok_lihat_nilai', 'label' => 'Lihat Total Nilai Persediaan di Modul Stok'],
                     ],
                 ],
                 'ADJUSTMENT' => [
@@ -839,6 +841,8 @@ class PermissionService
             'terima_view',
             'retur_view',
             'stok_view',
+            'stok_lihat_harga',
+            'stok_lihat_nilai',
             'adjustment_view',
             'pemakaian_view',
             'produksi_view',

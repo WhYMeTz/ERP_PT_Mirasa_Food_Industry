@@ -206,7 +206,7 @@
                         <th style="min-width: 160px; text-align: left;">Dokumen Terkait</th>
                         <th style="min-width: 105px; text-align: left;">Tanggal</th>
                         <th style="min-width: 195px; text-align: left;">Pelanggan / Customer</th>
-                        <th style="min-width: 155px; text-align: left;" title="Realisasi pengeluaran fisik barang dari Gudang FG berdasarkan Surat Jalan">Status Pengiriman</th>
+                        <th style="min-width: 185px; text-align: left;" title="Realisasi pengeluaran fisik barang dari Gudang FG berdasarkan Surat Jalan">Status Pengiriman</th>
                         <th style="min-width: 130px; text-align: right;">Total Tagihan</th>
                         <th style="width: 100px; text-align: center; white-space: nowrap;">Aksi</th>
                     </tr>
@@ -323,59 +323,92 @@
                                 </div>
                             </td>
                             <td>
-                                <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                                    <div>
-                                        @if ($statusCd == 'COMPLETED' || $kirimPct >= 100)
-                                            <span class="po-status-indicator po-status-completed">
-                                                <span class="po-status-dot"></span>
-                                                <span>Dikeluarkan (100%)</span>
-                                            </span>
-                                        @elseif ($statusCd == 'PARTIAL' || ($totalKirimQty > 0 && $kirimPct < 100))
-                                            <span class="po-status-indicator po-status-pending-approval">
-                                                <span class="po-status-dot"></span>
-                                                <span>Dikeluarkan {{ $kirimPct }}% ({{ number_format($totalKirimQty, 0) }}/{{ number_format($totalPesanQty, 0) }})</span>
-                                            </span>
-                                        @elseif ($statusCd == 'PROCESSING')
-                                            <span class="po-status-indicator po-status-partial">
-                                                <span class="po-status-dot"></span>
-                                                <span>Diproses (0%)</span>
-                                            </span>
-                                        @elseif ($statusCd == 'PENDING_APPROVAL')
-                                            <span class="po-status-indicator po-status-partial">
-                                                <span class="po-status-dot"></span>
-                                                <span>Menunggu Verifikasi</span>
-                                            </span>
-                                        @elseif ($statusCd == 'REVISION')
-                                            <span class="po-status-indicator po-status-partial" style="background: #fff7ed; color: #c2410c;">
-                                                <span class="po-status-dot" style="background: #ea580c;"></span>
-                                                <span>Perlu Revisi</span>
-                                            </span>
-                                        @elseif ($statusCd == 'REJECTED')
-                                            <span class="po-status-indicator po-status-cancelled">
-                                                <span class="po-status-dot"></span>
-                                                <span>Ditolak Atasan</span>
-                                            </span>
-                                        @elseif ($statusCd == 'APPROVED')
-                                            <span class="po-status-indicator po-status-approved">
-                                                <span class="po-status-dot"></span>
-                                                <span>Disetujui (Siap Kirim)</span>
-                                            </span>
-                                        @elseif ($statusCd == 'DRAFT')
-                                            <span class="po-status-indicator po-status-draft">
-                                                <span class="po-status-dot"></span>
-                                                <span>Draft</span>
-                                            </span>
-                                        @else
-                                            <span class="po-status-indicator po-status-cancelled">
-                                                <span class="po-status-dot"></span>
-                                                <span>Dibatalkan</span>
-                                            </span>
-                                        @endif
-                                    </div>
-                                    <div class="po-progress-track" title="{{ $kirimPct }}% terkirim">
-                                        <div class="po-progress-bar {{ $kirimPct >= 100 ? 'is-completed' : '' }}" style="width: {{ $kirimPct }}%;"></div>
-                                    </div>
-                                </div>
+                                @if (in_array($statusCd, ['CANCELLED', 'VOID', 'REJECTED'], true))
+                                    <span class="po-status-indicator po-status-cancelled">
+                                        <span class="po-status-dot"></span>
+                                        <span>{{ $statusCd === 'REJECTED' ? 'Ditolak' : 'Dibatalkan' }}</span>
+                                    </span>
+                                @else
+                                    @php
+                                        $fmtSoQty = static fn (float $val): string => rtrim(rtrim(number_format($val, 2, ',', '.'), '0'), ',') ?: '0';
+                                        $pesanFmt = $fmtSoQty($totalPesanQty);
+                                        $kirimFmt = $fmtSoQty($totalKirimQty);
+
+                                        $stepApprState = match (true) {
+                                            in_array($statusCd, ['APPROVED', 'PROCESSING', 'PARTIAL', 'COMPLETED', 'CLOSED'], true) => 'done',
+                                            in_array($statusCd, ['PENDING_APPROVAL', 'REVISION'], true) => 'active',
+                                            default => 'pending',
+                                        };
+                                        $stepApprTooltip = match ($stepApprState) {
+                                            'done' => 'Approval: PO Penjualan sudah disetujui',
+                                            'active' => $statusCd === 'REVISION' ? 'Approval: Perlu revisi' : 'Approval: Menunggu persetujuan',
+                                            default => 'Approval: Masih draft',
+                                        };
+
+                                        $hasSj = $validSjs->isNotEmpty();
+                                        $stepSjState = $hasSj ? 'done' : 'pending';
+                                        $stepSjTooltip = $hasSj
+                                            ? 'Surat Jalan: ' . $validSjs->count() . ' dokumen terbit'
+                                            : 'Surat Jalan: Belum ada Surat Jalan';
+
+                                        $isKirimDone = in_array($statusCd, ['COMPLETED', 'CLOSED'], true) || $kirimPct >= 100;
+                                        $stepKirimState = $isKirimDone
+                                            ? 'done'
+                                            : (($kirimPct > 0 || $totalKirimQty > 0 || $statusCd === 'PARTIAL') ? 'active' : 'pending');
+                                        $stepKirimTooltip = 'Pengiriman: ' . $kirimFmt . ' / ' . $pesanFmt . ' (' . $kirimPct . '%)';
+
+                                        $hasFaktur = $validFakturs->isNotEmpty();
+                                        $allFakturLunas = $hasFaktur && $validFakturs->every(fn ($f) => strtoupper((string) $f->status_pembayaran) === 'LUNAS');
+                                        $stepFakturState = $allFakturLunas ? 'done' : ($hasFaktur ? 'active' : 'pending');
+                                        $stepFakturTooltip = $allFakturLunas
+                                            ? 'Faktur: Terbit & seluruhnya Lunas'
+                                            : ($hasFaktur ? 'Faktur: Sudah terbit, menunggu pelunasan' : 'Faktur: Belum diterbitkan');
+
+                                        $soSteps = [
+                                            [
+                                                'label' => 'Approval',
+                                                'short_label' => 'Appr',
+                                                'icon' => 'clipboard',
+                                                'state' => $stepApprState,
+                                                'tooltip' => $stepApprTooltip,
+                                            ],
+                                            [
+                                                'label' => 'Surat Jalan',
+                                                'short_label' => 'SJ',
+                                                'icon' => 'truck',
+                                                'state' => $stepSjState,
+                                                'tooltip' => $stepSjTooltip,
+                                            ],
+                                            [
+                                                'label' => 'Pengiriman',
+                                                'short_label' => 'Kirim',
+                                                'icon' => 'box',
+                                                'state' => $stepKirimState,
+                                                'tooltip' => $stepKirimTooltip,
+                                            ],
+                                            [
+                                                'label' => 'Faktur',
+                                                'short_label' => 'Faktur',
+                                                'icon' => 'check',
+                                                'state' => $stepFakturState,
+                                                'tooltip' => $stepFakturTooltip,
+                                            ],
+                                        ];
+
+                                        $soSubtext = match (true) {
+                                            $statusCd === 'DRAFT' => 'Draft',
+                                            $statusCd === 'PENDING_APPROVAL' => 'Menunggu Approval',
+                                            $statusCd === 'REVISION' => 'Perlu Revisi',
+                                            $allFakturLunas && $isKirimDone => 'Selesai • Lunas',
+                                            $isKirimDone && $hasFaktur => 'Terkirim: ' . $kirimFmt . ' / ' . $pesanFmt . ' • Faktur Terbit',
+                                            $isKirimDone => 'Terkirim: ' . $kirimFmt . ' / ' . $pesanFmt . ' (100%)',
+                                            $totalKirimQty > 0 || $statusCd === 'PARTIAL' => 'Terkirim: ' . $kirimFmt . ' / ' . $pesanFmt . ' (' . $kirimPct . '%)' . ($hasFaktur ? ' • Faktur Terbit' : ''),
+                                            $hasSj => 'SJ Terbit • ' . $kirimFmt . ' / ' . $pesanFmt,
+                                            default => 'Siap Kirim • 0 / ' . $pesanFmt,
+                                        };
+                                    @endphp
+                                    <x-row-stepper :steps="$soSteps" :subtext="$soSubtext" />
+                                @endif
                             </td>
                             <td style="text-align: right; vertical-align: middle;">
                                 <div class="po-nominal-value" style="white-space: nowrap;">

@@ -626,7 +626,7 @@
                         <th style="padding: 0.75rem 0.9rem; min-width: 245px; text-align: left;">Bahan WIP &amp; Bumbu</th>
                         <th style="padding: 0.75rem 0.9rem; width: 118px; text-align: right;">Setor</th>
                         <th style="padding: 0.75rem 0.9rem; width: 122px; text-align: right;">Terima</th>
-                        <th style="padding: 0.75rem 0.75rem; width: 120px; text-align: center;">Status</th>
+                        <th style="padding: 0.75rem 0.75rem; width: 165px; text-align: center;">Status</th>
                         <th style="padding: 0.75rem 0.9rem; text-align: center; width: 88px;">Aksi</th>
                     </tr>
                 </thead>
@@ -766,20 +766,63 @@
                                 @endif
                             </td>
 
-                            {{-- 7. Status (Satu-satunya Pill Berwarna di Baris) --}}
+                            {{-- 7. Status --}}
                             <td style="padding: 0.7rem 0.75rem; text-align: center; vertical-align: middle;">
-                                @if($row->status_cd === 'VOID')
-                                    <span style="display: inline-block; font-size: 0.7rem; background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 2px 8px; border-radius: 9999px; font-weight: 700; white-space: nowrap;">
-                                        VOID
-                                    </span>
-                                @elseif($row->status_cd === 'PENDING_VERIF')
-                                    <span style="display: inline-block; font-size: 0.7rem; background: #fffbeb; color: #92400e; border: 1px solid #fde68a; padding: 2px 8px; border-radius: 9999px; font-weight: 700; white-space: nowrap;">
-                                        Menunggu Gudang
+                                @php
+                                    $pckStatusUp = strtoupper((string) ($row->status_cd ?? ''));
+                                    $pckVerifUp = strtoupper((string) ($row->verif_status ?? ''));
+                                @endphp
+                                @if(in_array($pckStatusUp, ['VOID', 'CANCELLED'], true))
+                                    <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem; background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 0.18rem 0.6rem; border-radius: 9999px; font-weight: 700; white-space: nowrap;">
+                                        <span style="width: 6px; height: 6px; border-radius: 50%; background: #dc2626;"></span>
+                                        <span>Dibatalkan</span>
                                     </span>
                                 @else
-                                    <span style="display: inline-block; font-size: 0.7rem; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; padding: 2px 8px; border-radius: 9999px; font-weight: 700; white-space: nowrap;">
-                                        Terverifikasi
-                                    </span>
+                                    @php
+                                        $ktnFmt = rtrim(rtrim(number_format((float) $row->hasil_karton_qty, 2, ',', '.'), '0'), ',') ?: '0';
+                                        $stepSetorState = $pckStatusUp === 'DRAFT' ? 'active' : 'done';
+                                        $isPckVerifiedFull = $pckStatusUp === 'POSTED' || $row->isVerified();
+                                        $isPckVerifiedPartial = !$isPckVerifiedFull && ($pckStatusUp === 'PARTIAL_VERIF' || $pckVerifUp === 'PARTIAL');
+                                        $stepVerifState = $isPckVerifiedFull ? 'done' : ($isPckVerifiedPartial ? 'active' : 'pending');
+                                        $stepHppState = $isFinal ? 'done' : 'pending';
+
+                                        $pckSteps = [
+                                            [
+                                                'label' => 'Setor Kemas',
+                                                'short_label' => 'Setor',
+                                                'icon' => 'box',
+                                                'state' => $stepSetorState,
+                                                'tooltip' => $stepSetorState === 'done' ? 'Setor: Hasil kemas sudah disetor' : 'Setor: Masih draft',
+                                            ],
+                                            [
+                                                'label' => 'Verifikasi Gudang',
+                                                'short_label' => 'Verif',
+                                                'icon' => 'clipboard',
+                                                'state' => $stepVerifState,
+                                                'tooltip' => match ($stepVerifState) {
+                                                    'done' => 'Verif: Sudah diverifikasi gudang penuh',
+                                                    'active' => 'Verif: Verifikasi gudang sebagian',
+                                                    default => 'Verif: Menunggu verifikasi gudang',
+                                                },
+                                            ],
+                                            [
+                                                'label' => 'HPP Final',
+                                                'short_label' => 'HPP',
+                                                'icon' => 'check',
+                                                'state' => $stepHppState,
+                                                'tooltip' => $stepHppState === 'done' ? 'HPP: Kalkulasi HPP FG sudah final' : 'HPP: Belum difinalisasi',
+                                            ],
+                                        ];
+
+                                        $pckSubtext = match (true) {
+                                            $pckStatusUp === 'DRAFT' => 'Draft • ' . $ktnFmt . ' Ktn',
+                                            $isPckVerifiedPartial => 'Verif Sebagian • ' . $ktnFmt . ' Ktn',
+                                            $isPckVerifiedFull && $isFinal => 'Terverifikasi • HPP Final',
+                                            $isPckVerifiedFull => 'Terverifikasi • ' . $ktnFmt . ' Ktn',
+                                            default => 'Menunggu Gudang • ' . $ktnFmt . ' Ktn',
+                                        };
+                                    @endphp
+                                    <x-row-stepper :steps="$pckSteps" :subtext="$pckSubtext" align="center" />
                                 @endif
                             </td>
 

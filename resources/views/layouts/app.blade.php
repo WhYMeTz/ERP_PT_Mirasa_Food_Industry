@@ -513,6 +513,7 @@
     </style>
     <link rel="stylesheet" href="{{ asset('css/layouts/sidebar.css') }}?v={{ filemtime(public_path('css/layouts/sidebar.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/layouts/erp-toast.css') }}?v={{ filemtime(public_path('css/layouts/erp-toast.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/components/row-stepper.css') }}?v={{ filemtime(public_path('css/components/row-stepper.css')) }}">
     @stack('styles')
 </head>
 
@@ -2022,6 +2023,7 @@
             }
         })();
     </script>
+    <script src="{{ asset('js/components/row-stepper.js') }}?v={{ filemtime(public_path('js/components/row-stepper.js')) }}"></script>
     @stack('scripts')
 </body>
 

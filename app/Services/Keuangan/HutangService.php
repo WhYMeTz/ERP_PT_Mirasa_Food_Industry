@@ -10,6 +10,7 @@ use App\Models\Keuangan\DatHutangDtl;
 use App\Models\Akuntansi\DatJurnalHdr;
 use App\Models\Akuntansi\MstCoa;
 use App\Models\Akuntansi\MstPengaturanJurnal;
+use App\Models\MasterData\MstGudang;
 use App\Models\MasterData\MstSupplier;
 use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstPajak;
@@ -68,12 +69,178 @@ class HutangService
     }
 
     /**
+     * Ambil daftar kode entitas & kode gudang (uppercase) yang diizinkan untuk user.
+     * Mengembalikan null jika user adalah SuperAdmin (tanpa batasan).
+     */
+    public function getAllowedEntityCodesForUser(?User $user): ?array
+    {
+        if (!$user || $user->isSuperAdmin()) {
+            return null;
+        }
+
+        $gudangs = $user->getAllowedGudangList();
+        if ($gudangs->isEmpty()) {
+            return [];
+        }
+
+        $codes = [];
+        foreach ($gudangs as $g) {
+            $ent = MstGudang::resolveEntityFilterCode($g);
+            if ($ent !== '') {
+                $codes[] = $ent;
+                if ($ent === 'MFI') {
+                    $codes = array_merge($codes, ['MFI', 'MFI-PST', 'MFI-CBG', 'BARAT']);
+                } elseif ($ent === 'BMB') {
+                    $codes = array_merge($codes, ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
+                }
+            }
+            $gcd = strtoupper(trim((string) ($g->gudang_cd ?? '')));
+            if ($gcd !== '') {
+                $codes[] = $gcd;
+            }
+            $rawEnt = strtoupper(trim((string) ($g->entity_cd ?? '')));
+            if ($rawEnt !== '') {
+                $codes[] = $rawEnt;
+            }
+        }
+
+        return array_values(array_unique(array_filter($codes)));
+    }
+
+    /**
+     * Terapkan isolasi gudang/entitas pada query DatHutangHdr untuk user non-SuperAdmin.
+     */
+    public function applyGudangScope(Builder $query, ?User $user = null): Builder
+    {
+        if (!$user || $user->isSuperAdmin()) {
+            return $query;
+        }
+
+        $allowedGudangIds = $user->getAllowedGudangIds();
+        if (empty($allowedGudangIds)) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        $allowedEntityCodes = $this->getAllowedEntityCodesForUser($user) ?? [];
+        $hasMfiAccess = in_array('MFI', $allowedEntityCodes, true);
+
+        return $query->where(function (Builder $q) use ($allowedGudangIds, $allowedEntityCodes, $hasMfiAccess) {
+            $q->whereIn('dat_hutang_hdr.gudang_id', $allowedGudangIds)
+              ->orWhere(function (Builder $legacy) use ($allowedGudangIds, $allowedEntityCodes, $hasMfiAccess) {
+                  $legacy->whereNull('dat_hutang_hdr.gudang_id')
+                      ->where(function (Builder $sub) use ($allowedGudangIds, $allowedEntityCodes, $hasMfiAccess) {
+                          $sub->whereHas('details.terima', function ($tq) use ($allowedGudangIds) {
+                              $tq->whereIn('gudang_id', $allowedGudangIds);
+                          });
+
+                          if (!empty($allowedEntityCodes)) {
+                              $sub->orWhereIn(
+                                  DB::raw("UPPER(TRIM(COALESCE(dat_hutang_hdr.lokasi_pabrik, '')))"),
+                                  $allowedEntityCodes
+                              );
+                          }
+
+                          if ($hasMfiAccess) {
+                              $sub->orWhere(function ($mfiLegacy) {
+                                  $mfiLegacy->where('dat_hutang_hdr.tipe_hutang', 'GAS_UTILITAS')
+                                      ->where(function ($lp) {
+                                          $lp->whereNull('dat_hutang_hdr.lokasi_pabrik')
+                                             ->orWhereRaw("TRIM(COALESCE(dat_hutang_hdr.lokasi_pabrik, '')) = ''");
+                                      });
+                              });
+                          }
+                      });
+              });
+        });
+    }
+
+    /**
+     * Cek apakah user berhak mengakses suatu dokumen DatHutangHdr.
+     */
+    public function canUserAccessHutang(DatHutangHdr $hutang, ?User $user): bool
+    {
+        if (!$user || $user->isSuperAdmin()) {
+            return true;
+        }
+
+        $allowedGudangIds = $user->getAllowedGudangIds();
+        if (empty($allowedGudangIds)) {
+            return false;
+        }
+
+        if (!empty($hutang->gudang_id)) {
+            return in_array((int) $hutang->gudang_id, $allowedGudangIds, true);
+        }
+
+        $hutang->loadMissing(['details.terima']);
+        $terimaGudangIds = $hutang->details
+            ->map(fn ($d) => $d->terima?->gudang_id ? (int) $d->terima->gudang_id : null)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        if (!empty($terimaGudangIds)) {
+            foreach ($terimaGudangIds as $gid) {
+                if (!in_array($gid, $allowedGudangIds, true)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        $allowedEntityCodes = $this->getAllowedEntityCodesForUser($user) ?? [];
+        $lok = strtoupper(trim((string) ($hutang->lokasi_pabrik ?? '')));
+        if ($lok !== '') {
+            $norm = $this->normalizeLokasiPabrik($lok) ?? $lok;
+            return in_array($lok, $allowedEntityCodes, true) || in_array($norm, $allowedEntityCodes, true);
+        }
+
+        if ($hutang->tipe_hutang === 'GAS_UTILITAS' && in_array('MFI', $allowedEntityCodes, true)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Resolusi gudang_id yang sesuai untuk Tagihan Gas berdasarkan lokasi_pabrik dan hak akses user.
+     */
+    public function resolveGasGudangId(string $lokasiPabrik, ?User $user = null): ?int
+    {
+        $raw = strtoupper(trim($lokasiPabrik));
+        $norm = $this->normalizeLokasiPabrik($raw) ?? MstGudang::normalizeFilterCode($raw);
+
+        $list = ($user && !$user->isSuperAdmin())
+            ? $user->getAllowedGudangList()
+            : MstGudang::active()->orderBy('gudang_id')->get();
+
+        if ($list->isEmpty()) {
+            return null;
+        }
+
+        $exact = $list->first(fn (MstGudang $g) => strtoupper(trim((string) $g->gudang_cd)) === $raw);
+        if ($exact) {
+            return (int) $exact->gudang_id;
+        }
+
+        $byEntity = $list->first(fn (MstGudang $g) => MstGudang::resolveEntityFilterCode($g) === $norm);
+        if ($byEntity) {
+            return (int) $byEntity->gudang_id;
+        }
+
+        return null;
+    }
+
+    /**
      * Bangun query daftar tagihan hutang sesuai filter aktif.
      */
-    protected function buildListQuery(array $filters = []): Builder
+    protected function buildListQuery(array $filters = [], ?User $user = null): Builder
     {
         $query = DatHutangHdr::with(['supplier.jenisSupplier', 'gudang', 'details.barang', 'jurnal'])
             ->where('deleted_st', false);
+
+        $this->applyGudangScope($query, $user);
 
         $statusPembayaran = $filters['status_pembayaran'] ?? $filters['status'] ?? null;
         if (!empty($statusPembayaran)) {
@@ -144,9 +311,9 @@ class HutangService
     /**
      * Dapatkan daftar tagihan hutang terpaginasi dengan filter cerdas
      */
-    public function getAllPaginated(array $filters = [], int $perPage = 15): LengthAwarePaginator
+    public function getAllPaginated(array $filters = [], int $perPage = 15, ?User $user = null): LengthAwarePaginator
     {
-        return $this->buildListQuery($filters)
+        return $this->buildListQuery($filters, $user)
             ->orderBy('tgl_jatuh_tempo', 'asc')
             ->orderBy('hutang_id', 'desc')
             ->paginate($perPage)
@@ -156,9 +323,9 @@ class HutangService
     /**
      * Ambil seluruh daftar tagihan hutang untuk kebutuhan Export CSV/Excel.
      */
-    public function getAllForExport(array $filters = []): Collection
+    public function getAllForExport(array $filters = [], ?User $user = null): Collection
     {
-        return $this->buildListQuery($filters)
+        return $this->buildListQuery($filters, $user)
             ->orderBy('tgl_jatuh_tempo', 'asc')
             ->orderBy('hutang_id', 'desc')
             ->get();
@@ -202,7 +369,7 @@ class HutangService
     /**
      * Rekapitulasi Umur Hutang (AP Aging) dari faktur aktif dengan sisa_hutang > 0.
      */
-    public function getApAgingSummary(array $filters = []): array
+    public function getApAgingSummary(array $filters = [], ?User $user = null): array
     {
         $buckets = [
             'belum_jatuh_tempo' => ['label' => 'Belum Jatuh Tempo', 'count' => 0, 'total' => 0.0],
@@ -212,7 +379,7 @@ class HutangService
             'bucket_gt_90'      => ['label' => '> 90 Hari', 'count' => 0, 'total' => 0.0],
         ];
 
-        $query = $this->buildListQuery($filters)
+        $query = $this->buildListQuery($filters, $user)
             ->whereRaw("COALESCE(status_cd, '') != ?", ['DIBATALKAN'])
             ->where('sisa_hutang', '>', 0);
 
@@ -370,9 +537,10 @@ class HutangService
     /**
      * Ringkasan Metrik Operasional Keuangan (AP Summary)
      */
-    public function getSummaryMetrics(): array
+    public function getSummaryMetrics(?User $user = null): array
     {
         $base = DatHutangHdr::where('deleted_st', false);
+        $this->applyGudangScope($base, $user);
 
         $totalHutangAktif = (clone $base)
             ->whereIn('status_pembayaran', ['BELUM_LUNAS', 'SEBAGIAN'])
@@ -395,11 +563,25 @@ class HutangService
         $countDraft = (clone $base)->where('status_cd', 'DRAFT')->count();
         $countPosted = (clone $base)->where('status_cd', 'POSTED')->count();
 
-        $totalBayarBulanIni = DB::table('dat_bayar_hutang_hdr')
-            ->where('deleted_st', false)
-            ->where('status_cd', 'POSTED')
-            ->whereBetween('tgl_bayar', [now()->startOfMonth(), now()->endOfMonth()])
-            ->sum('total_bayar');
+        if ($user && !$user->isSuperAdmin()) {
+            $allowedHutangIds = (clone $base)->pluck('hutang_id')->all();
+            $totalBayarBulanIni = empty($allowedHutangIds)
+                ? 0.0
+                : (float) DB::table('dat_bayar_hutang_dtl as bdtl')
+                    ->join('dat_bayar_hutang_hdr as bhdr', 'bhdr.bayar_id', '=', 'bdtl.bayar_id')
+                    ->where('bdtl.deleted_st', false)
+                    ->where('bhdr.deleted_st', false)
+                    ->where('bhdr.status_cd', 'POSTED')
+                    ->whereIn('bdtl.hutang_id', $allowedHutangIds)
+                    ->whereBetween('bhdr.tgl_bayar', [now()->startOfMonth(), now()->endOfMonth()])
+                    ->sum('bdtl.nominal_bayar');
+        } else {
+            $totalBayarBulanIni = DB::table('dat_bayar_hutang_hdr')
+                ->where('deleted_st', false)
+                ->where('status_cd', 'POSTED')
+                ->whereBetween('tgl_bayar', [now()->startOfMonth(), now()->endOfMonth()])
+                ->sum('total_bayar');
+        }
 
         return [
             'total_hutang_aktif'     => (float) $totalHutangAktif,
@@ -686,14 +868,23 @@ class HutangService
     /**
      * Hitung rekap jumlah Penerimaan Barang (GRN) yang belum ditagihkan per supplier
      */
-    public function getUnbilledSupplierSummary(): array
+    public function getUnbilledSupplierSummary(?User $user = null): array
     {
+        $allowedGudangIds = null;
+        if ($user && !$user->isSuperAdmin()) {
+            $allowedGudangIds = $user->getAllowedGudangIds();
+            if (empty($allowedGudangIds)) {
+                return [];
+            }
+        }
+
         $billedTerimaIds = $this->getBilledTerimaIds();
         $nonBillableIds = $this->resolveNonBillableReplacementGrnIds(null, $billedTerimaIds);
         $excludedIds = array_values(array_unique(array_merge($billedTerimaIds, $nonBillableIds)));
 
         return DatTerimaHdr::where('deleted_st', false)
             ->where('status_cd', 'COMPLETED')
+            ->when($allowedGudangIds !== null, fn ($q) => $q->whereIn('gudang_id', $allowedGudangIds))
             ->when(!empty($excludedIds), fn ($q) => $q->whereNotIn('terima_id', $excludedIds))
             ->selectRaw('supplier_id, COUNT(*) as total_grn')
             ->groupBy('supplier_id')
@@ -704,8 +895,16 @@ class HutangService
     /**
      * Ambil daftar Penerimaan Barang (GRN) yang belum pernah ditagihkan ke Hutang
      */
-    public function getUnbilledGrnList(?int $supplierId = null, ?int $excludeHutangId = null): array
+    public function getUnbilledGrnList(?int $supplierId = null, ?int $excludeHutangId = null, ?User $user = null): array
     {
+        $allowedGudangIds = null;
+        if ($user && !$user->isSuperAdmin()) {
+            $allowedGudangIds = $user->getAllowedGudangIds();
+            if (empty($allowedGudangIds)) {
+                return [];
+            }
+        }
+
         // Ambil terima_id yang sudah ada di dat_hutang_dtl aktif serta GRN pengganti retur yang tagihan asalnya sudah difakturkan
         $billedTerimaIds = $this->getBilledTerimaIds($excludeHutangId);
         $nonBillableIds = $this->resolveNonBillableReplacementGrnIds($excludeHutangId, $billedTerimaIds);
@@ -721,6 +920,7 @@ class HutangService
         ])
             ->where('deleted_st', false)
             ->where('status_cd', 'COMPLETED')
+            ->when($allowedGudangIds !== null, fn ($q) => $q->whereIn('gudang_id', $allowedGudangIds))
             ->when(!empty($excludedIds), fn ($q) => $q->whereNotIn('terima_id', $excludedIds));
 
         if ($supplierId) {
@@ -961,16 +1161,25 @@ class HutangService
     /**
      * Dapatkan daftar Dokumen Retur Pembelian (Credit Note) supplier yang belum dipotongkan ke tagihan
      */
-    public function getUncreditedReturList(?int $supplierId = null, ?int $excludeHutangId = null): array
+    public function getUncreditedReturList(?int $supplierId = null, ?int $excludeHutangId = null, ?User $user = null): array
     {
         if (!$supplierId) {
             return [];
+        }
+
+        $allowedGudangIds = null;
+        if ($user && !$user->isSuperAdmin()) {
+            $allowedGudangIds = $user->getAllowedGudangIds();
+            if (empty($allowedGudangIds)) {
+                return [];
+            }
         }
 
         return \App\Models\Gudang\DatReturHdr::with(['details.barang.satuanDasar'])
             ->where('supplier_id', $supplierId)
             ->where('tindakan_cd', 'CREDIT_NOTE')
             ->where('status_cd', 'COMPLETED')
+            ->when($allowedGudangIds !== null, fn ($q) => $q->whereIn('gudang_id', $allowedGudangIds))
             ->where(function ($q) use ($excludeHutangId) {
                 $q->whereNull('hutang_id');
                 if ($excludeHutangId) {
@@ -1014,9 +1223,7 @@ class HutangService
             $this->periodeService->assertPeriodOpen($tglTagihan, 'pembuatan faktur pembelian');
 
             $tglTempo = $payload['tgl_jatuh_tempo'] ?? now()->addDays(14)->toDateString();
-            $gudangId = $payload['gudang_id'] ?? null;
-            $lokasiPabrik = $this->resolveLokasiPabrik($payload['lokasi_pabrik'] ?? null, $gudangId);
-            $hutangNo = $this->generateHutangNo($lokasiPabrik, $tglTagihan);
+            $gudangId = !empty($payload['gudang_id']) ? (int) $payload['gudang_id'] : null;
             $noFakturSupp = !empty($payload['no_faktur_supplier']) ? trim((string) $payload['no_faktur_supplier']) : null;
             $this->assertUniqueSupplierInvoice($supplierId, $noFakturSupp);
             $poNo = $payload['po_no'] ?? null;
@@ -1044,12 +1251,33 @@ class HutangService
                     ->get();
 
                 foreach ($terimaRecords as $terimaRecord) {
+                    if (!$user->isSuperAdmin() && !$user->canAccessGudang($terimaRecord->gudang_id ? (int) $terimaRecord->gudang_id : null)) {
+                        throw new Exception("Anda tidak memiliki hak akses ke gudang penerimaan {$terimaRecord->terima_no}.");
+                    }
                     $replacementInfo = $this->getReplacementGrnBillingInfo($terimaRecord, null, $billedTerimaIds);
                     if ($replacementInfo !== null) {
                         throw new Exception($replacementInfo['reason']);
                     }
                 }
+
+                if (!$gudangId) {
+                    $firstTerimaGudangId = $terimaRecords->pluck('gudang_id')->filter()->first();
+                    if ($firstTerimaGudangId) {
+                        $gudangId = (int) $firstTerimaGudangId;
+                    }
+                }
             }
+
+            if (!$gudangId) {
+                $gudangId = MstGudang::resolveDefaultGudangId($user);
+            }
+
+            if (!$user->isSuperAdmin() && !$user->canAccessGudang($gudangId)) {
+                throw new Exception("Anda tidak memiliki hak akses untuk membuat faktur pada gudang yang dipilih.");
+            }
+
+            $lokasiPabrik = $this->resolveLokasiPabrik($payload['lokasi_pabrik'] ?? null, $gudangId);
+            $hutangNo = $this->generateHutangNo($lokasiPabrik, $tglTagihan);
 
             $totalBruto = 0;
             $totalDiskon = 0;
@@ -1177,6 +1405,9 @@ class HutangService
                     ->lockForUpdate()
                     ->get();
                 foreach ($returRecords as $ret) {
+                    if (!$user->isSuperAdmin() && !$user->canAccessGudang($ret->gudang_id ? (int) $ret->gudang_id : null)) {
+                        throw new Exception("Anda tidak memiliki hak akses ke gudang retur {$ret->retur_no}.");
+                    }
                     $potonganRetur += (float)$ret->total_nominal;
                     $returPphTotal += (float) ($ret->pph_nominal ?? 0);
                     $appliedReturIds[] = $ret->retur_id;
@@ -2049,10 +2280,14 @@ class HutangService
         return DB::transaction(function () use ($hutangId, $tglJurnal, $customLines, $user) {
             $actor = $user ?? auth()->user();
 
-            $hutang = DatHutangHdr::with(['supplier', 'details.barang.jenisBarang'])
+            $hutang = DatHutangHdr::with(['supplier', 'details.barang.jenisBarang', 'details.terima'])
                 ->where('deleted_st', false)
                 ->lockForUpdate()
                 ->findOrFail($hutangId);
+
+            if ($actor && !$this->canUserAccessHutang($hutang, $actor)) {
+                throw new Exception("Anda tidak memiliki hak akses untuk memverifikasi faktur {$hutang->hutang_no}.");
+            }
 
             if ($hutang->status_cd !== 'DRAFT') {
                 throw new Exception("Faktur {$hutang->hutang_no} tidak berstatus DRAFT (Status saat ini: {$hutang->status_cd}).");
@@ -2158,34 +2393,60 @@ class HutangService
     /**
      * Hitung Rekapitulasi Pemakaian Gas Bulanan untuk Dasar Tagihan Utilitas & Rekonsiliasi
      */
-    public function getGasUsageSummary(string $periodeBulan, ?string $lokasiPabrik = null): array
+    public function getGasUsageSummary(string $periodeBulan, ?string $lokasiPabrik = null, ?User $user = null): array
     {
         $rawPabrik = strtoupper(trim((string) $lokasiPabrik));
         $normalizedPabrik = $this->normalizeLokasiPabrik($lokasiPabrik);
+
+        $allowedEntities = $this->getAllowedEntityCodesForUser($user);
+        $isDeniedByScope = false;
+        if ($allowedEntities !== null) {
+            if (empty($allowedEntities)) {
+                $isDeniedByScope = true;
+            } elseif ($rawPabrik !== '') {
+                $matchesRaw = in_array($rawPabrik, $allowedEntities, true);
+                $matchesNorm = $normalizedPabrik !== null && in_array($normalizedPabrik, $allowedEntities, true);
+                if (!$matchesRaw && !$matchesNorm) {
+                    $isDeniedByScope = true;
+                }
+            }
+        }
 
         // Periode: YYYY-MM
         $start = \Carbon\Carbon::parse($periodeBulan . '-01')->startOfMonth()->toDateString();
         $end = \Carbon\Carbon::parse($periodeBulan . '-01')->endOfMonth()->toDateString();
 
-        $produksiHeaders = DatProduksiHdr::where('deleted_st', false)
-            ->whereBetween('produksi_tgl', [$start, $end])
-            ->when($rawPabrik !== '', function ($q) use ($rawPabrik, $normalizedPabrik) {
-                if (in_array($rawPabrik, ['CV-BMB', 'BMB', 'BAHTERA', 'TIMUR'], true)) {
-                    $q->whereIn('lokasi_pabrik', ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
-                } elseif (in_array($rawPabrik, ['MFI-PST', 'MFI', 'BARAT'], true)) {
-                    $q->where(function ($sub) {
-                        $sub->whereIn('lokasi_pabrik', ['MFI', 'MFI-PST', 'BARAT'])
-                            ->orWhereNull('lokasi_pabrik');
+        $produksiHeaders = $isDeniedByScope
+            ? collect()
+            : DatProduksiHdr::where('deleted_st', false)
+                ->whereBetween('produksi_tgl', [$start, $end])
+                ->when($allowedEntities !== null && $rawPabrik === '', function ($q) use ($allowedEntities) {
+                    $hasMfi = in_array('MFI', $allowedEntities, true);
+                    $q->where(function ($sub) use ($allowedEntities, $hasMfi) {
+                        $sub->whereIn(DB::raw("UPPER(TRIM(COALESCE(lokasi_pabrik, '')))"), $allowedEntities);
+                        if ($hasMfi) {
+                            $sub->orWhereNull('lokasi_pabrik')
+                                ->orWhereRaw("TRIM(COALESCE(lokasi_pabrik, '')) = ''");
+                        }
                     });
-                } else {
-                    // Cabang atau perusahaan baru (mis. MFI-CB, dll.) hanya ambil data miliknya sendiri
-                    $q->whereRaw("UPPER(TRIM(COALESCE(lokasi_pabrik, ''))) = ?", [$rawPabrik]);
-                }
-            })
-            ->orderBy('produksi_tgl', 'asc')
-            ->orderBy('shift_cd', 'asc')
-            ->orderBy('produksi_id', 'asc')
-            ->get();
+                })
+                ->when($rawPabrik !== '', function ($q) use ($rawPabrik, $normalizedPabrik) {
+                    if (in_array($rawPabrik, ['CV-BMB', 'BMB', 'BAHTERA', 'TIMUR'], true)) {
+                        $q->whereIn('lokasi_pabrik', ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
+                    } elseif (in_array($rawPabrik, ['MFI-PST', 'MFI', 'BARAT'], true)) {
+                        $q->where(function ($sub) {
+                            $sub->whereIn('lokasi_pabrik', ['MFI', 'MFI-PST', 'BARAT'])
+                                ->orWhereNull('lokasi_pabrik');
+                        });
+                    } else {
+                        // Cabang atau perusahaan baru (mis. MFI-CB, dll.) hanya ambil data miliknya sendiri
+                        $q->whereRaw("UPPER(TRIM(COALESCE(lokasi_pabrik, ''))) = ?", [$rawPabrik]);
+                    }
+                })
+                ->orderBy('produksi_tgl', 'asc')
+                ->orderBy('shift_cd', 'asc')
+                ->orderBy('produksi_id', 'asc')
+                ->get();
 
         $totalCngNm3 = 0.0;
         $totalCngMmbtu = (float) $produksiHeaders->sum('cng_mmbtu');
@@ -2269,8 +2530,13 @@ class HutangService
      * Ambil daftar periode bulanan (YYYY-MM) hingga bulan berjalan (<= bulan berjalan)
      * yang memiliki pemakaian gas produksi namun belum dibuatkan tagihan gas utilitas.
      */
-    public function getUnbilledGasPeriods(): Collection
+    public function getUnbilledGasPeriods(?User $user = null): Collection
     {
+        $allowedEntities = $this->getAllowedEntityCodesForUser($user);
+        if ($allowedEntities !== null && empty($allowedEntities)) {
+            return collect();
+        }
+
         $currentMonth = now()->format('Y-m');
 
         $billedRecords = DatHutangHdr::where('deleted_st', false)
@@ -2313,6 +2579,13 @@ class HutangService
             ->groupByRaw("TO_CHAR(produksi_tgl, 'YYYY-MM'), {$pabrikCaseSql}")
             ->orderByRaw("TO_CHAR(produksi_tgl, 'YYYY-MM') DESC, pabrik_cd DESC")
             ->get()
+            ->filter(function ($row) use ($allowedEntities) {
+                if ($allowedEntities === null) {
+                    return true;
+                }
+                $pabrikCd = strtoupper(trim((string) $row->pabrik_cd));
+                return in_array($pabrikCd, $allowedEntities, true);
+            })
             ->reject(function ($row) use ($billedKeys) {
                 $key = trim((string) $row->periode) . '|' . trim((string) $row->pabrik_cd);
                 return isset($billedKeys[$key]);
@@ -2347,6 +2620,15 @@ class HutangService
             $periodeBulan = $payload['periode_bulan'] ?? date('Y-m');
             $rawLokasi = strtoupper(trim((string) ($payload['lokasi_pabrik'] ?? 'MFI-PST')));
             $lokasiPabrik = $rawLokasi !== '' ? $rawLokasi : 'MFI-PST';
+
+            $gasGudangId = $this->resolveGasGudangId($lokasiPabrik, $user);
+            if (!$user->isSuperAdmin() && $gasGudangId === null) {
+                throw new Exception("Anda tidak memiliki hak akses untuk membuat tagihan gas pada pabrik/entitas {$lokasiPabrik}.");
+            }
+            if ($gasGudangId === null) {
+                $gasGudangId = MstGudang::resolveEntityPrimaryGudangId($lokasiPabrik);
+            }
+
             $entityForNo = $this->normalizeLokasiPabrik($lokasiPabrik) ?? (str_contains($lokasiPabrik, 'BMB') ? 'BMB' : 'MFI');
             $tglTagihan = $payload['tgl_tagihan'] ?? now()->toDateString();
             $this->periodeService->assertPeriodOpen($tglTagihan, 'pembuatan tagihan gas');
@@ -2461,7 +2743,7 @@ class HutangService
                 'no_surat_jalan_supplier' => $noSuratJalanSupp,
                 'no_faktur_pajak'         => $noFakturPajak,
                 'supplier_id'             => $supplierId,
-                'gudang_id'               => null,
+                'gudang_id'               => $gasGudangId,
                 'tgl_tagihan'             => $tglTagihan,
                 'tgl_jatuh_tempo'         => $tglTempo,
                 'tipe_hutang'             => 'GAS_UTILITAS',
@@ -2807,6 +3089,10 @@ class HutangService
     public function updateTempoDanFaktur(int $hutangId, array $data, ?User $user = null): DatHutangHdr
     {
         $hutang = DatHutangHdr::where('deleted_st', false)->findOrFail($hutangId);
+        $actor = $user ?? auth()->user();
+        if ($actor && !$this->canUserAccessHutang($hutang, $actor)) {
+            throw new Exception("Anda tidak memiliki hak akses untuk mengubah faktur {$hutang->hutang_no}.");
+        }
 
         $before = [
             'tgl_jatuh_tempo'    => $hutang->tgl_jatuh_tempo?->toDateString(),
@@ -2856,10 +3142,14 @@ class HutangService
     public function updateDraft(int $hutangId, array $payload, User $user): DatHutangHdr
     {
         return DB::transaction(function () use ($hutangId, $payload, $user) {
-            $hutang = DatHutangHdr::with(['details'])
+            $hutang = DatHutangHdr::with(['details.terima'])
                 ->where('deleted_st', false)
                 ->lockForUpdate()
                 ->findOrFail($hutangId);
+
+            if (!$this->canUserAccessHutang($hutang, $user)) {
+                throw new Exception("Anda tidak memiliki hak akses untuk mengubah faktur {$hutang->hutang_no}.");
+            }
 
             if ($hutang->status_cd !== 'DRAFT' || !empty($hutang->jurnal_id)) {
                 throw new Exception("Faktur {$hutang->hutang_no} sudah berstatus {$hutang->status_cd} dan tidak dapat diedit.");
@@ -2883,6 +3173,14 @@ class HutangService
                 $periodeBulan = $payload['periode_bulan'] ?? ($hutang->periode_bulan ?: date('Y-m'));
                 $rawLokasi = strtoupper(trim((string) ($payload['lokasi_pabrik'] ?? $hutang->lokasi_pabrik ?? 'MFI-PST')));
                 $lokasiPabrik = $rawLokasi !== '' ? $rawLokasi : 'MFI-PST';
+
+                $gasGudangId = $this->resolveGasGudangId($lokasiPabrik, $user);
+                if (!$user->isSuperAdmin() && $gasGudangId === null) {
+                    throw new Exception("Anda tidak memiliki hak akses untuk mengubah tagihan gas ke pabrik/entitas {$lokasiPabrik}.");
+                }
+                if ($gasGudangId === null) {
+                    $gasGudangId = $hutang->gudang_id ?: MstGudang::resolveEntityPrimaryGudangId($lokasiPabrik);
+                }
 
                 $existingGasBill = DatHutangHdr::where('deleted_st', false)
                     ->where('hutang_id', '!=', $hutang->hutang_id)
@@ -3019,6 +3317,7 @@ class HutangService
 
                 $hutang->fill([
                     'supplier_id'             => $supplierId,
+                    'gudang_id'               => $gasGudangId,
                     'periode_bulan'           => $periodeBulan,
                     'lokasi_pabrik'           => $lokasiPabrik,
                     'tgl_tagihan'             => $tglTagihan,
@@ -3172,18 +3471,38 @@ class HutangService
                 ->values()
                 ->all();
 
+            $resolvedGrnGudangId = !empty($payload['gudang_id']) ? (int) $payload['gudang_id'] : ($hutang->gudang_id ? (int) $hutang->gudang_id : null);
+
             if (!empty($terimaIds)) {
-                $billedTerimaIds = $this->getBilledTerimaIds();
+                $billedTerimaIds = $this->getBilledTerimaIds($hutang->hutang_id);
                 $terimaRecords = DatTerimaHdr::with(['retur', 'details.returDtl.header', 'po.details'])
                     ->whereIn('terima_id', $terimaIds)
                     ->get();
 
                 foreach ($terimaRecords as $terimaRecord) {
-                    $replacementInfo = $this->getReplacementGrnBillingInfo($terimaRecord, null, $billedTerimaIds);
+                    if (!$user->isSuperAdmin() && !$user->canAccessGudang($terimaRecord->gudang_id ? (int) $terimaRecord->gudang_id : null)) {
+                        throw new Exception("Anda tidak memiliki hak akses ke gudang penerimaan {$terimaRecord->terima_no}.");
+                    }
+                    $replacementInfo = $this->getReplacementGrnBillingInfo($terimaRecord, $hutang->hutang_id, $billedTerimaIds);
                     if ($replacementInfo !== null) {
                         throw new Exception($replacementInfo['reason']);
                     }
                 }
+
+                if (!$resolvedGrnGudangId) {
+                    $firstTerimaGudangId = $terimaRecords->pluck('gudang_id')->filter()->first();
+                    if ($firstTerimaGudangId) {
+                        $resolvedGrnGudangId = (int) $firstTerimaGudangId;
+                    }
+                }
+            }
+
+            if (!$resolvedGrnGudangId) {
+                $resolvedGrnGudangId = MstGudang::resolveDefaultGudangId($user);
+            }
+
+            if (!$user->isSuperAdmin() && !$user->canAccessGudang($resolvedGrnGudangId)) {
+                throw new Exception("Anda tidak memiliki hak akses ke gudang faktur yang dipilih.");
             }
 
             $totalBruto = 0;
@@ -3343,6 +3662,9 @@ class HutangService
                         ->lockForUpdate()
                         ->get();
                     foreach ($returRecords as $ret) {
+                        if (!$user->isSuperAdmin() && !$user->canAccessGudang($ret->gudang_id ? (int) $ret->gudang_id : null)) {
+                            throw new Exception("Anda tidak memiliki hak akses ke gudang retur {$ret->retur_no}.");
+                        }
                         $potonganRetur += (float) $ret->total_nominal;
                         $returPphTotal += (float) ($ret->pph_nominal ?? 0);
                         $appliedReturIds[] = $ret->retur_id;
@@ -3443,6 +3765,7 @@ class HutangService
 
             $hutang->fill([
                 'supplier_id'             => $supplierId,
+                'gudang_id'               => $resolvedGrnGudangId,
                 'po_no'                   => $payload['po_no'] ?? $hutang->po_no,
                 'tgl_tagihan'             => $tglTagihan,
                 'tgl_jatuh_tempo'         => $tglTempo,
@@ -3564,6 +3887,10 @@ class HutangService
 
         $actor = $user ?? auth()->user();
         $actorName = $actor?->name ?? 'SYSTEM';
+
+        if ($actor && !$this->canUserAccessHutang($hutang, $actor)) {
+            throw new Exception("Anda tidak memiliki hak akses untuk membatalkan faktur {$hutang->hutang_no}.");
+        }
 
         if ($hutang->tgl_tagihan) {
             $this->periodeService->assertPeriodOpen($hutang->tgl_tagihan->toDateString(), 'pembatalan faktur');

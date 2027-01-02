@@ -53,9 +53,24 @@ class VerifikasiJurnalController extends Controller
             'per_page'   => $perPage,
         ];
 
+        $user = Auth::user();
+        $isRestricted = $user && !$user->isSuperAdmin();
+        $allowedGudangIds = $isRestricted ? $user->getAllowedGudangIds() : null;
+
+        $applyPenjualanScope = function ($query) use ($isRestricted, $allowedGudangIds) {
+            if (!$isRestricted) {
+                return $query;
+            }
+            if (empty($allowedGudangIds)) {
+                return $query->whereRaw('1 = 0');
+            }
+            return $query->whereHas('pengeluaran', fn ($pq) => $pq->whereIn('gudang_id', $allowedGudangIds));
+        };
+
         $basePendingPembelianQuery = DatHutangHdr::where('deleted_st', false)
             ->where('status_cd', 'DRAFT')
             ->whereNull('jurnal_id');
+        $this->hutangService->applyGudangScope($basePendingPembelianQuery, $user);
 
         $summaryMetricsPembelian = [
             'total_dokumen'  => (clone $basePendingPembelianQuery)->count(),
@@ -66,6 +81,7 @@ class VerifikasiJurnalController extends Controller
         $basePendingPenjualanQuery = DatFakturHdr::where('deleted_st', false)
             ->where('status_pembayaran', '!=', 'BATAL')
             ->whereNull('jurnal_id');
+        $applyPenjualanScope($basePendingPenjualanQuery);
 
         $summaryMetricsPenjualan = [
             'total_dokumen'  => (clone $basePendingPenjualanQuery)->count(),
@@ -81,6 +97,7 @@ class VerifikasiJurnalController extends Controller
                 ->where('deleted_st', false)
                 ->where('status_cd', 'DRAFT')
                 ->whereNull('jurnal_id');
+            $this->hutangService->applyGudangScope($queryFaktur, $user);
 
             if (!empty($filters['search'])) {
                 $search = $filters['search'];
@@ -112,6 +129,7 @@ class VerifikasiJurnalController extends Controller
                 ->where('deleted_st', false)
                 ->where('status_pembayaran', '!=', 'BATAL')
                 ->whereNull('jurnal_id');
+            $applyPenjualanScope($queryPenjualan);
 
             if (!empty($filters['search'])) {
                 $search = $filters['search'];
@@ -198,6 +216,13 @@ class VerifikasiJurnalController extends Controller
             ])
                 ->where('deleted_st', false)
                 ->findOrFail($id);
+
+            if (!$this->hutangService->canUserAccessHutang($hutang, Auth::user())) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki hak akses untuk melihat faktur ini.',
+                ], 403);
+            }
 
             $entries = $this->hutangService->previewJurnalFaktur($hutang);
 

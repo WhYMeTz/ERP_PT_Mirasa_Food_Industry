@@ -53,7 +53,8 @@ class HutangController extends Controller
             $perPage = 15;
         }
 
-        $hutangList = $this->hutangService->getAllPaginated($filters, $perPage);
+        $user = Auth::user();
+        $hutangList = $this->hutangService->getAllPaginated($filters, $perPage, $user);
 
         if ($request->ajax() || $request->boolean('ajax')) {
             return response()->json([
@@ -62,14 +63,14 @@ class HutangController extends Controller
             ]);
         }
 
-        $metrics = $this->hutangService->getSummaryMetrics();
+        $metrics = $this->hutangService->getSummaryMetrics($user);
         $countDraft = $metrics['count_draft'] ?? 0;
         $countPosted = $metrics['count_posted'] ?? 0;
         $suppliers = MstSupplier::where('deleted_st', false)->where('active_st', true)->orderBy('supplier_nm')->get();
         $kasBanks = $this->kasBankService->getAllKasBank();
-        $unbilledGrnList = collect($this->hutangService->getUnbilledGrnList());
-        $unbilledGasPeriods = $this->hutangService->getUnbilledGasPeriods();
-        $agingSummary = $this->hutangService->getApAgingSummary($filters);
+        $unbilledGrnList = collect($this->hutangService->getUnbilledGrnList(null, null, $user));
+        $unbilledGasPeriods = $this->hutangService->getUnbilledGasPeriods($user);
+        $agingSummary = $this->hutangService->getApAgingSummary($filters, $user);
 
         return view('keuangan.hutang.index', compact('hutangList', 'perPage', 'metrics', 'countDraft', 'countPosted', 'suppliers', 'kasBanks', 'filters', 'unbilledGrnList', 'unbilledGasPeriods', 'agingSummary'));
     }
@@ -92,7 +93,7 @@ class HutangController extends Controller
             'tgl_selesai'       => $request->input('tgl_selesai'),
         ];
 
-        $rows = $this->hutangService->getAllForExport($filters);
+        $rows = $this->hutangService->getAllForExport($filters, Auth::user());
         $filename = 'Daftar_Hutang_Pembelian_' . date('Ymd_His') . '.csv';
 
         return response()->streamDownload(function () use ($rows) {
@@ -152,7 +153,8 @@ class HutangController extends Controller
      */
     public function create(Request $request): View
     {
-        $unbilledSupplierSummary = $this->hutangService->getUnbilledSupplierSummary();
+        $user = Auth::user();
+        $unbilledSupplierSummary = $this->hutangService->getUnbilledSupplierSummary($user);
         $suppliers = MstSupplier::where('deleted_st', false)
             ->where('active_st', true)
             ->get()
@@ -161,7 +163,7 @@ class HutangController extends Controller
             })
             ->values();
 
-        $gudangs = Auth::user()->getAllowedGudangList();
+        $gudangs = $user->getAllowedGudangList();
         $selectedSupplierId = $request->input('supplier_id');
 
         $rawTerimaIds = $request->input('terima_ids', $request->input('terima_id'));
@@ -176,8 +178,8 @@ class HutangController extends Controller
         $uncreditedReturs = [];
         $initialDpBalance = 0.0;
         if ($selectedSupplierId) {
-            $unbilledGrn = $this->hutangService->getUnbilledGrnList((int) $selectedSupplierId);
-            $uncreditedReturs = $this->hutangService->getUncreditedReturList((int) $selectedSupplierId);
+            $unbilledGrn = $this->hutangService->getUnbilledGrnList((int) $selectedSupplierId, null, $user);
+            $uncreditedReturs = $this->hutangService->getUncreditedReturList((int) $selectedSupplierId, null, $user);
             $initialDpBalance = $this->hutangService->getAvailableSupplierDpBalance((int) $selectedSupplierId);
         }
 
@@ -187,7 +189,10 @@ class HutangController extends Controller
             ->orderBy('pajak_nm')
             ->get();
 
-        $previewHutangNo = $this->hutangService->generateHutangNo('MFI');
+        $defaultGudangId = MstGudang::resolveDefaultGudangId($user, $gudangs);
+        $defaultGudang = $defaultGudangId ? $gudangs->firstWhere('gudang_id', $defaultGudangId) : $gudangs->first();
+        $defaultEntityCd = $defaultGudang ? MstGudang::resolveEntityFilterCode($defaultGudang) : 'MFI';
+        $previewHutangNo = $this->hutangService->generateHutangNo($defaultEntityCd);
 
         return view('keuangan.hutang.create', compact('suppliers', 'gudangs', 'selectedSupplierId', 'preselectedTerimaIds', 'unbilledGrn', 'unbilledSupplierSummary', 'pajakList', 'uncreditedReturs', 'initialDpBalance', 'previewHutangNo'));
     }
@@ -272,10 +277,45 @@ class HutangController extends Controller
             'lampiran.max'                   => 'Ukuran lampiran maksimal 5 MB.',
         ]);
 
+        $user = Auth::user();
+        if (!$user->isSuperAdmin()) {
+            $terimaIds = collect($request->input('items', []))
+                ->pluck('terima_id')
+                ->filter()
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->all();
+            if (!empty($terimaIds)) {
+                $terimaGudangIds = \App\Models\Gudang\DatTerimaHdr::whereIn('terima_id', $terimaIds)
+                    ->pluck('gudang_id')
+                    ->all();
+                foreach ($terimaGudangIds as $gid) {
+                    if (!$user->canAccessGudang($gid ? (int) $gid : null)) {
+                        abort(403, 'Anda tidak memiliki hak akses terhadap gudang penerimaan barang yang dipilih.');
+                    }
+                }
+            }
+            $returIds = collect($request->input('retur_ids', []))
+                ->filter()
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->all();
+            if (!empty($returIds)) {
+                $returGudangIds = \App\Models\Gudang\DatReturHdr::whereIn('retur_id', $returIds)
+                    ->pluck('gudang_id')
+                    ->all();
+                foreach ($returGudangIds as $gid) {
+                    if (!$user->canAccessGudang($gid ? (int) $gid : null)) {
+                        abort(403, 'Anda tidak memiliki hak akses terhadap gudang retur yang dipilih.');
+                    }
+                }
+            }
+        }
+
         try {
             $payload = $request->all();
             $payload['lampiran_file'] = $request->file('lampiran');
-            $hdr = $this->hutangService->createFromGrn($payload, Auth::user());
+            $hdr = $this->hutangService->createFromGrn($payload, $user);
 
             return redirect()->route('keuangan.hutang.show', $hdr->hutang_id)
                 ->with('success', "Faktur Pembelian {$hdr->hutang_no} berhasil disimpan sebagai DRAFT sebesar Rp " . number_format($hdr->total_tagihan, 0, ',', '.') . " dan menunggu verifikasi Jurnal oleh tim Akuntansi.");
@@ -291,15 +331,18 @@ class HutangController extends Controller
      */
     public function createGas(Request $request): View
     {
+        $user = Auth::user();
         $periode = $request->input('periode', date('Y-m'));
-        $rawPabrik = strtoupper(trim((string) $request->input('pabrik', 'MFI')));
-        $pabrikOptions = $this->getGasPabrikOptions();
-        $matchedOpt = $pabrikOptions->first(fn ($o) => $o['code'] === $rawPabrik)
-            ?? $pabrikOptions->first(fn ($o) => $o['entity_cd'] === $rawPabrik)
+        $rawPabrik = strtoupper(trim((string) $request->input('pabrik', '')));
+        $pabrikOptions = $this->getGasPabrikOptions($user);
+        $matchedOpt = ($rawPabrik !== ''
+            ? ($pabrikOptions->first(fn ($o) => $o['code'] === $rawPabrik)
+                ?? $pabrikOptions->first(fn ($o) => $o['entity_cd'] === $rawPabrik))
+            : null)
             ?? $pabrikOptions->first();
-        $pabrik = $matchedOpt['code'] ?? 'MFI-PST';
+        $pabrik = $matchedOpt['code'] ?? '';
         $entityForNo = $matchedOpt['entity_cd'] ?? ($this->hutangService->normalizeLokasiPabrik($pabrik) ?? 'MFI');
-        $gasSummary = $this->hutangService->getGasUsageSummary($periode, $pabrik);
+        $gasSummary = $this->hutangService->getGasUsageSummary($periode, $pabrik, $user);
 
         // Cari supplier gas (misal PGN, Samator, Pertamina, atau semua supplier)
         $suppliers = MstSupplier::with('jenisSupplier')
@@ -320,36 +363,52 @@ class HutangController extends Controller
     }
 
     /**
-     * Ambil daftar seluruh perusahaan / entitas aktif dari Master Perusahaan (mst_gudang).
+     * Ambil daftar perusahaan / entitas aktif dari Master Perusahaan (mst_gudang) sesuai hak akses user.
      */
-    private function getGasPabrikOptions(): \Illuminate\Support\Collection
+    private function getGasPabrikOptions(?\App\Models\User $user = null): \Illuminate\Support\Collection
     {
-        $rows = MstGudang::where('deleted_st', false)
+        $user = $user ?? Auth::user();
+        $isRestricted = $user && !$user->isSuperAdmin();
+        $allowedGudangIds = $isRestricted ? $user->getAllowedGudangIds() : null;
+
+        if ($isRestricted && empty($allowedGudangIds)) {
+            return collect();
+        }
+
+        $query = MstGudang::where('deleted_st', false)
             ->where('active_st', true)
             ->where(function ($q) {
                 $q->whereIn('tipe_gudang_cd', ['Pusat', 'Cabang', 'Anak Perusahaan'])
                   ->orWhereNull('tipe_gudang_cd')
                   ->orWhere('tipe_gudang_cd', '');
             })
-            ->orderBy('gudang_id', 'asc')
-            ->get(['gudang_id', 'gudang_cd', 'gudang_nm', 'tipe_gudang_cd', 'entity_cd']);
+            ->when($isRestricted, fn ($q) => $q->whereIn('gudang_id', $allowedGudangIds))
+            ->orderBy('gudang_id', 'asc');
+
+        $rows = $query->get(['gudang_id', 'gudang_cd', 'gudang_nm', 'tipe_gudang_cd', 'entity_cd']);
+
+        if ($isRestricted && $rows->isEmpty()) {
+            $rows = MstGudang::where('deleted_st', false)
+                ->where('active_st', true)
+                ->whereIn('gudang_id', $allowedGudangIds)
+                ->orderBy('gudang_id', 'asc')
+                ->get(['gudang_id', 'gudang_cd', 'gudang_nm', 'tipe_gudang_cd', 'entity_cd']);
+        }
 
         $options = $rows->map(function ($g) {
             $code = strtoupper(trim((string) $g->gudang_cd));
             $name = trim((string) ($g->gudang_nm ?? $code));
             $tipe = trim((string) ($g->tipe_gudang_cd ?: 'Pusat'));
-            $entity = strtoupper(trim((string) ($g->entity_cd ?? '')));
-            if ($entity === '') {
-                $entity = str_contains($code, 'BMB') ? 'BMB' : 'MFI';
-            }
+            $entity = MstGudang::resolveEntityFilterCode($g);
             return [
+                'gudang_id' => (int) $g->gudang_id,
                 'code'      => $code,
                 'entity_cd' => $entity,
                 'label'     => "{$name} — {$tipe} ({$code})",
             ];
         })->values();
 
-        if ($options->isEmpty()) {
+        if ($options->isEmpty() && !$isRestricted) {
             return collect([
                 ['code' => 'MFI-PST', 'entity_cd' => 'MFI', 'label' => 'PT Mirasa Food Industry — Pusat (MFI-PST)'],
                 ['code' => 'CV-BMB', 'entity_cd' => 'BMB', 'label' => 'CV Bahtera Mandiri Bersama — Anak Perusahaan (CV-BMB)'],
@@ -394,10 +453,18 @@ class HutangController extends Controller
             'lampiran'                => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ]);
 
+        $user = Auth::user();
+        if (!$user->isSuperAdmin()) {
+            $resolvedGasGudang = $this->hutangService->resolveGasGudangId((string) $request->input('lokasi_pabrik'), $user);
+            if ($resolvedGasGudang === null) {
+                abort(403, 'Anda tidak memiliki hak akses untuk membuat tagihan gas pada pabrik/entitas tersebut.');
+            }
+        }
+
         try {
             $payload = $request->all();
             $payload['lampiran_file'] = $request->file('lampiran');
-            $hdr = $this->hutangService->createTagihanGas($payload, Auth::user());
+            $hdr = $this->hutangService->createTagihanGas($payload, $user);
 
             return redirect()->route('keuangan.hutang.show', $hdr->hutang_id)
                 ->with('success', "Tagihan Utilitas Gas {$hdr->hutang_no} Periode {$hdr->periode_bulan} berhasil direkonsiliasi & diterbitkan sebesar Rp " . number_format($hdr->total_tagihan, 0, ',', '.') . ".");
@@ -429,6 +496,16 @@ class HutangController extends Controller
         $hutang = DatHutangHdr::with($relations)
             ->where('deleted_st', false)
             ->findOrFail($id);
+
+        if (!$this->hutangService->canUserAccessHutang($hutang, Auth::user())) {
+            if ($request->ajax() || $request->wantsJson() || $request->input('format') === 'json') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki hak akses untuk melihat faktur ini.',
+                ], 403);
+            }
+            abort(403, 'Anda tidak memiliki hak akses untuk melihat faktur pembelian dari gudang/entitas ini.');
+        }
 
         $auditLogs = $hasAuditTable ? $hutang->auditLogs : collect();
 
@@ -530,11 +607,17 @@ class HutangController extends Controller
      */
     public function edit(int $id): View|RedirectResponse
     {
+        $user = Auth::user();
         $hutang = DatHutangHdr::with([
             'details' => fn ($q) => $q->where('deleted_st', false),
+            'details.terima',
             'supplier',
             'returs' => fn ($q) => $q->where('deleted_st', false),
         ])->where('deleted_st', false)->findOrFail($id);
+
+        if (!$this->hutangService->canUserAccessHutang($hutang, $user)) {
+            abort(403, 'Anda tidak memiliki hak akses untuk mengubah faktur pembelian dari gudang/entitas ini.');
+        }
 
         if ($hutang->status_cd !== 'DRAFT' || !empty($hutang->jurnal_id)) {
             return redirect()->route('keuangan.hutang.show', $id)
@@ -550,7 +633,7 @@ class HutangController extends Controller
         if ($hutang->tipe_hutang === 'GAS_UTILITAS') {
             $periode = $hutang->periode_bulan ?: date('Y-m');
             $rawPabrik = strtoupper(trim((string) ($hutang->lokasi_pabrik ?? 'MFI-PST')));
-            $gasSummary = $this->hutangService->getGasUsageSummary($periode, $rawPabrik);
+            $gasSummary = $this->hutangService->getGasUsageSummary($periode, $rawPabrik, $user);
 
             $suppliers = MstSupplier::with('jenisSupplier')
                 ->where('deleted_st', false)
@@ -558,7 +641,7 @@ class HutangController extends Controller
                 ->orderBy('supplier_nm')
                 ->get();
 
-            $pabrikOptions = $this->getGasPabrikOptions();
+            $pabrikOptions = $this->getGasPabrikOptions($user);
             $matchedOpt = $pabrikOptions->first(fn ($o) => $o['code'] === $rawPabrik)
                 ?? $pabrikOptions->first(fn ($o) => $o['entity_cd'] === ($this->hutangService->normalizeLokasiPabrik($rawPabrik) ?? ''))
                 ?? $pabrikOptions->first();
@@ -568,7 +651,7 @@ class HutangController extends Controller
             return view('keuangan.hutang.create-gas', compact('hutang', 'periode', 'pabrik', 'pabrikOptions', 'gasSummary', 'suppliers', 'pajakList', 'previewHutangNo'));
         }
 
-        $unbilledSupplierSummary = $this->hutangService->getUnbilledSupplierSummary();
+        $unbilledSupplierSummary = $this->hutangService->getUnbilledSupplierSummary($user);
         $suppliers = MstSupplier::where('deleted_st', false)
             ->where('active_st', true)
             ->get()
@@ -577,7 +660,7 @@ class HutangController extends Controller
             })
             ->values();
 
-        $gudangs = Auth::user()->getAllowedGudangList();
+        $gudangs = $user->getAllowedGudangList();
         $selectedSupplierId = $hutang->supplier_id;
         $preselectedTerimaIds = $hutang->details
             ->pluck('terima_id')
@@ -588,10 +671,10 @@ class HutangController extends Controller
             ->all();
 
         $unbilledGrn = $selectedSupplierId
-            ? $this->hutangService->getUnbilledGrnList((int) $selectedSupplierId, $hutang->hutang_id)
+            ? $this->hutangService->getUnbilledGrnList((int) $selectedSupplierId, $hutang->hutang_id, $user)
             : [];
         $uncreditedReturs = $selectedSupplierId
-            ? $this->hutangService->getUncreditedReturList((int) $selectedSupplierId, $hutang->hutang_id)
+            ? $this->hutangService->getUncreditedReturList((int) $selectedSupplierId, $hutang->hutang_id, $user)
             : [];
         $initialDpBalance = $selectedSupplierId
             ? $this->hutangService->getAvailableSupplierDpBalance((int) $selectedSupplierId, $hutang->hutang_id)
@@ -635,7 +718,11 @@ class HutangController extends Controller
     {
         $this->normalizeDecimalInputs($request);
 
-        $hutang = DatHutangHdr::where('deleted_st', false)->findOrFail($id);
+        $hutang = DatHutangHdr::with(['details.terima'])->where('deleted_st', false)->findOrFail($id);
+        $user = Auth::user();
+        if (!$this->hutangService->canUserAccessHutang($hutang, $user)) {
+            abort(403, 'Anda tidak memiliki hak akses untuk memperbarui faktur pembelian dari gudang/entitas ini.');
+        }
 
         if ($hutang->tipe_hutang === 'GAS_UTILITAS') {
             $request->validate([
@@ -723,6 +810,11 @@ class HutangController extends Controller
      */
     public function updateTempo(Request $request, int $id): RedirectResponse
     {
+        $hutang = DatHutangHdr::with(['details.terima'])->where('deleted_st', false)->findOrFail($id);
+        if (!$this->hutangService->canUserAccessHutang($hutang, Auth::user())) {
+            abort(403, 'Anda tidak memiliki hak akses untuk mengubah jatuh tempo faktur ini.');
+        }
+
         $request->validate([
             'tgl_jatuh_tempo'    => 'required|date',
             'no_faktur_supplier' => 'nullable|string|max:100',
@@ -745,8 +837,12 @@ class HutangController extends Controller
      */
     public function destroy(int $id): RedirectResponse
     {
+        $hutang = DatHutangHdr::with(['details.terima'])->where('deleted_st', false)->findOrFail($id);
+        if (!$this->hutangService->canUserAccessHutang($hutang, Auth::user())) {
+            abort(403, 'Anda tidak memiliki hak akses untuk membatalkan faktur dari gudang/entitas ini.');
+        }
+
         try {
-            $hutang = DatHutangHdr::where('deleted_st', false)->findOrFail($id);
             $this->hutangService->destroy($hutang, Auth::user());
 
             return redirect()->route('keuangan.hutang.index')
@@ -762,10 +858,11 @@ class HutangController extends Controller
      */
     public function ajaxUnbilledGrn(Request $request): JsonResponse
     {
+        $user = Auth::user();
         $supplierId = $request->input('supplier_id');
         $excludeHutangId = $request->input('exclude_hutang_id') ? (int) $request->input('exclude_hutang_id') : null;
-        $grnList = $this->hutangService->getUnbilledGrnList($supplierId ? (int) $supplierId : null, $excludeHutangId);
-        $returList = $this->hutangService->getUncreditedReturList($supplierId ? (int) $supplierId : null, $excludeHutangId);
+        $grnList = $this->hutangService->getUnbilledGrnList($supplierId ? (int) $supplierId : null, $excludeHutangId, $user);
+        $returList = $this->hutangService->getUncreditedReturList($supplierId ? (int) $supplierId : null, $excludeHutangId, $user);
         $supplier = $supplierId ? MstSupplier::find((int) $supplierId) : null;
         $dpBalance = $supplierId ? $this->hutangService->getAvailableSupplierDpBalance((int) $supplierId, $excludeHutangId) : 0.0;
 
@@ -792,7 +889,7 @@ class HutangController extends Controller
     {
         $periode = $request->input('periode', date('Y-m'));
         $pabrik = $request->input('pabrik');
-        $summary = $this->hutangService->getGasUsageSummary($periode, $pabrik);
+        $summary = $this->hutangService->getGasUsageSummary($periode, $pabrik, Auth::user());
 
         return response()->json([
             'status' => 'success',

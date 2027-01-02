@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Gudang;
 
 use App\Http\Controllers\Controller;
 use App\Models\Keuangan\DatHutangHdr;
+use App\Services\Keuangan\HutangService;
 use Illuminate\Http\Request;
 
 class ApprovalHutangController extends Controller
 {
     private const BELUM_LUNAS = ['BELUM_LUNAS', 'SEBAGIAN'];
+
+    public function __construct(protected HutangService $hutangService) {}
 
     public function index(Request $request)
     {
@@ -29,7 +32,7 @@ class ApprovalHutangController extends Controller
         $hanyaLewat = $tab === 'hutang' && $request->query('tempo') === 'lewat';
         $hariIni = now()->startOfDay();
 
-        // Dasar query: semua faktur supplier, kecuali yang dihapus / dibatalkan
+        // Dasar query: semua faktur supplier sesuai hak akses gudang/entitas user, kecuali yang dihapus / dibatalkan
         $base = DatHutangHdr::query()
             ->where('deleted_st', false)
             ->where('status_pembayaran', '!=', 'DIBATALKAN')
@@ -44,6 +47,8 @@ class ApprovalHutangController extends Controller
                         ->orWhereHas('supplier', fn ($s) => $s->whereRaw('LOWER(supplier_nm) LIKE ?', [$like]));
                 });
             });
+
+        $this->hutangService->applyGudangScope($base, $request->user());
 
         // Faktur dengan sisa 0 (mis. tertutup uang muka) dianggap lunas
         $belumLunas = (clone $base)->whereIn('status_pembayaran', self::BELUM_LUNAS)->where('sisa_hutang', '>', 0);

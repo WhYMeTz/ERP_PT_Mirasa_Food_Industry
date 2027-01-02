@@ -214,25 +214,32 @@ class User extends Authenticatable
     /**
      * Dapatkan daftar ID Gudang yang diizinkan untuk pengguna ini.
      * Jika Superadmin -> seluruh gudang aktif diizinkan.
-     * Jika Admin Gudang -> HANYA gudang yang di-assign padanya.
+     * Jika non-Superadmin -> HANYA gudang yang di-assign aktif padanya.
      */
     public function getAllowedGudangIds(): array
     {
         if ($this->isSuperAdmin()) {
-            return MstGudang::active()->pluck('gudang_id')->toArray();
+            return MstGudang::active()->pluck('gudang_id')->map(fn ($v) => (int) $v)->toArray();
         }
 
         $ids = $this->assignedGudangs()
             ->where('mst_gudang.active_st', true)
             ->where('mst_gudang.deleted_st', false)
+            ->wherePivot('active_st', true)
+            ->wherePivot('deleted_st', false)
             ->pluck('mst_gudang.gudang_id')
             ->toArray();
 
         if (empty($ids) && !empty($this->gudang_id)) {
-            $ids = [(int) $this->gudang_id];
+            $exists = MstGudang::active()
+                ->where('gudang_id', (int) $this->gudang_id)
+                ->exists();
+            if ($exists) {
+                $ids = [(int) $this->gudang_id];
+            }
         }
 
-        return array_map('intval', $ids);
+        return array_values(array_unique(array_map('intval', $ids)));
     }
 
     /**
@@ -247,11 +254,15 @@ class User extends Authenticatable
         $gudangs = $this->assignedGudangs()
             ->where('mst_gudang.active_st', true)
             ->where('mst_gudang.deleted_st', false)
+            ->wherePivot('active_st', true)
+            ->wherePivot('deleted_st', false)
             ->orderBy('gudang_nm')
             ->get();
 
         if ($gudangs->isEmpty() && !empty($this->gudang_id)) {
-            $gudangs = MstGudang::where('gudang_id', $this->gudang_id)->get();
+            $gudangs = MstGudang::active()
+                ->where('gudang_id', (int) $this->gudang_id)
+                ->get();
         }
 
         return $gudangs;

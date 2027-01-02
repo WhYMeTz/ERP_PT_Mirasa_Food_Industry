@@ -113,11 +113,15 @@ class MstGudang extends Model
      */
     public static function getEntityFilterOptions(?\App\Models\User $user = null): array
     {
-        $list = $user
-            ? $user->getAllowedGudangList()
-            : static::active()->orderBy('gudang_id')->get();
-
-        if ($list->isEmpty()) {
+        if ($user) {
+            $list = $user->getAllowedGudangList();
+            if ($list->isEmpty()) {
+                if (!$user->isSuperAdmin()) {
+                    return [];
+                }
+                $list = static::active()->orderBy('gudang_id')->get();
+            }
+        } else {
             $list = static::active()->orderBy('gudang_id')->get();
         }
 
@@ -188,6 +192,9 @@ class MstGudang extends Model
     {
         if ($user) {
             $ids = $user->getAllowedGudangIds();
+            if (!$user->isSuperAdmin()) {
+                return $ids;
+            }
             if (!empty($ids)) {
                 return $ids;
             }
@@ -203,11 +210,18 @@ class MstGudang extends Model
     /**
      * Ambil default gudang_id secara dinamis dari hak akses user atau Master Gudang aktif.
      */
-    public static function resolveDefaultGudangId(?\App\Models\User $user = null, $gudangList = null): int
+    public static function resolveDefaultGudangId(?\App\Models\User $user = null, $gudangList = null): ?int
     {
-        $list = $gudangList ?? ($user ? $user->getAllowedGudangList() : static::active()->orderBy('gudang_id')->get());
-        if ($list->isEmpty()) {
-            $list = static::active()->orderBy('gudang_id')->get();
+        if ($user && !$user->isSuperAdmin()) {
+            $list = $gudangList ?? $user->getAllowedGudangList();
+            if ($list->isEmpty()) {
+                return null;
+            }
+        } else {
+            $list = $gudangList ?? ($user ? $user->getAllowedGudangList() : static::active()->orderBy('gudang_id')->get());
+            if ($list->isEmpty()) {
+                $list = static::active()->orderBy('gudang_id')->get();
+            }
         }
 
         if ($user && !empty($user->gudang_id)) {
@@ -217,7 +231,8 @@ class MstGudang extends Model
             }
         }
 
-        return (int) ($list->first()?->gudang_id ?? 1);
+        $firstId = $list->first()?->gudang_id;
+        return $firstId ? (int) $firstId : null;
     }
 
     /**

@@ -251,17 +251,21 @@ function renderBatchData(data) {
         ledgerLink.style.display = 'none';
     }
 
+    const perms = data.permissions || {};
+    const canViewHarga = Boolean(perms.can_view_harga);
+    const canViewNilai = Boolean(perms.can_view_nilai);
+
     // 2. Render TAB 1: Saldo Fisik & Gudang
-    renderTabSaldo(stok.items || [], satuan);
+    renderTabSaldo(stok.items || [], satuan, canViewHarga, canViewNilai);
     document.getElementById('bmTabCountSaldo').textContent = (stok.items || []).length;
 
     // 3. Render TAB 2: Asal-Usul & QC Inbound
-    renderTabInbound(data.origin_type, inbound, satuan);
+    renderTabInbound(data.origin_type, inbound, satuan, canViewHarga);
     const inboundCount = data.origin_type === 'MANUFACTURE' ? 1 : ((inbound.terima_list || []).length + (inbound.qc_list || []).length);
     document.getElementById('bmTabCountInbound').textContent = inboundCount;
 
     // 4. Render TAB 3: Outbound Pemakaian
-    renderTabOutbound(outbound.pemakaian_list || [], satuan);
+    renderTabOutbound(outbound.pemakaian_list || [], satuan, canViewNilai);
     document.getElementById('bmTabCountOutbound').textContent = (outbound.pemakaian_list || []).length;
 
     // 5. Render TAB 4: Ledger Timeline
@@ -276,10 +280,11 @@ function renderBatchData(data) {
 /**
  * Render Tab 1: Saldo per Gudang & Grade
  */
-function renderTabSaldo(items, satuan) {
+function renderTabSaldo(items, satuan, canViewHarga, canViewNilai) {
     const tbody = document.getElementById('bmSaldoTbody');
+    const colCount = 8 + (canViewHarga ? 1 : 0) + (canViewNilai ? 1 : 0);
     if (!items || items.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; padding: 2rem; color: #94a3b8;">Tidak ada data saldo aktif untuk batch ini.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${colCount}" style="text-align: center; padding: 2rem; color: #94a3b8;">Tidak ada data saldo aktif untuk batch ini.</td></tr>`;
         return;
     }
 
@@ -320,12 +325,8 @@ function renderTabSaldo(items, satuan) {
                 <td class="col-right tabular-nums" style="font-weight: 800; color: ${sisaColor};">
                     ${it.sisa_qty.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${satuan}
                 </td>
-                <td class="col-right tabular-nums" style="color: #475569;">
-                    Rp ${it.harga_satuan.toLocaleString('id-ID')}
-                </td>
-                <td class="col-right tabular-nums" style="font-weight: 700; color: #0f172a;">
-                    Rp ${it.sisa_nilai.toLocaleString('id-ID')}
-                </td>
+                ${canViewHarga ? `<td class="col-right tabular-nums" style="color: #475569;">Rp ${(it.harga_satuan ?? 0).toLocaleString('id-ID')}</td>` : ''}
+                ${canViewNilai ? `<td class="col-right tabular-nums" style="font-weight: 700; color: #0f172a;">Rp ${(it.sisa_nilai ?? 0).toLocaleString('id-ID')}</td>` : ''}
                 <td class="col-center">
                     ${it.is_habis
                         ? '<span class="batch-status-chip is-danger"><span class="dot"></span><span>Habis</span></span>'
@@ -341,7 +342,7 @@ function renderTabSaldo(items, satuan) {
 /**
  * Render Tab 2: Asal-Usul Penerimaan & QC Inbound
  */
-function renderTabInbound(originType, inbound, satuan) {
+function renderTabInbound(originType, inbound, satuan, canViewHarga) {
     const boxProd = document.getElementById('bmInboundProduksiBox');
     const boxTerima = document.getElementById('bmInboundTerimaBox');
 
@@ -355,7 +356,10 @@ function renderTabInbound(originType, inbound, satuan) {
         document.getElementById('bmProdLini').textContent = prod.lini_produksi;
         document.getElementById('bmProdVarietas').textContent = prod.varietas_singkong || '-';
         document.getElementById('bmProdRendemen').textContent = prod.rendemen_persen ? prod.rendemen_persen + '%' : '-';
-        document.getElementById('bmProdHpp').textContent = prod.hpp_satuan ? 'Rp ' + prod.hpp_satuan.toLocaleString('id-ID') : '-';
+        const hppEl = document.getElementById('bmProdHpp');
+        if (hppEl && canViewHarga) {
+            hppEl.textContent = prod.hpp_satuan ? 'Rp ' + prod.hpp_satuan.toLocaleString('id-ID') : '-';
+        }
         document.getElementById('bmProdQtyHasil').textContent = prod.qty_hasil ? prod.qty_hasil.toLocaleString('id-ID') + ' ' + prod.satuan_cd : '-';
 
         // Render bahan baku yang dipakai
@@ -384,7 +388,7 @@ function renderTabInbound(originType, inbound, satuan) {
         const terimaList = inbound.terima_list || [];
         const tbodyTerima = document.getElementById('bmTerimaTbody');
         if (terimaList.length === 0) {
-            tbodyTerima.innerHTML = `<tr><td colspan="9" style="text-align: center; padding: 1.5rem; color: #94a3b8;">Tidak ada data dokumen penerimaan (GRN) terdaftar untuk batch ini.</td></tr>`;
+            tbodyTerima.innerHTML = `<tr><td colspan="${canViewHarga ? 9 : 8}" style="text-align: center; padding: 1.5rem; color: #94a3b8;">Tidak ada data dokumen penerimaan (GRN) terdaftar untuk batch ini.</td></tr>`;
         } else {
             let htmlTerima = '';
             terimaList.forEach(t => {
@@ -400,7 +404,7 @@ function renderTabInbound(originType, inbound, satuan) {
                         <td class="col-right tabular-nums" style="font-weight: 700; color: #15803d;">
                             +${t.terima_qty.toLocaleString('id-ID')} ${satuan}
                         </td>
-                        <td class="col-right tabular-nums">Rp ${t.harga_nominal.toLocaleString('id-ID')}</td>
+                        ${canViewHarga ? `<td class="col-right tabular-nums">Rp ${(t.harga_nominal ?? 0).toLocaleString('id-ID')}</td>` : ''}
                     </tr>
                 `;
             });
@@ -514,10 +518,10 @@ function renderTabInbound(originType, inbound, satuan) {
 /**
  * Render Tab 3: Outbound Pemakaian
  */
-function renderTabOutbound(items, satuan) {
+function renderTabOutbound(items, satuan, canViewNilai) {
     const tbody = document.getElementById('bmPakaiTbody');
     if (!items || items.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 2rem; color: #94a3b8;">Batch ini belum pernah dikeluarkan atau dipakai dalam proses produksi.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${canViewNilai ? 8 : 7}" style="text-align: center; padding: 2rem; color: #94a3b8;">Batch ini belum pernah dikeluarkan atau dipakai dalam proses produksi.</td></tr>`;
         return;
     }
 
@@ -533,9 +537,7 @@ function renderTabOutbound(items, satuan) {
                 <td class="col-right tabular-nums" style="font-weight: 700; color: #dc2626;">
                     -${p.qty_keluar.toLocaleString('id-ID')} ${satuan}
                 </td>
-                <td class="col-right tabular-nums">
-                    Rp ${p.total_harga.toLocaleString('id-ID')}
-                </td>
+                ${canViewNilai ? `<td class="col-right tabular-nums">Rp ${(p.total_harga ?? 0).toLocaleString('id-ID')}</td>` : ''}
                 <td>
                     ${p.produksi_no ? '<span class="batch-status-chip is-success" style="margin-bottom: 2px;"><span class="dot"></span><span>SPK: ' + p.produksi_no + '</span></span><br>' : ''}
                     <small style="color: #64748b;">${p.keterangan_txt || '-'}</small>

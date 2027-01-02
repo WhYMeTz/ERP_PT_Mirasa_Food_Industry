@@ -118,23 +118,25 @@
             <div class="adj-metric-footer">Akumulasi kuantitas selisih fisik</div>
         </div>
 
-        <div class="adj-metric-card">
-            <div class="adj-metric-top">
-                <div class="adj-metric-header-left">
-                    <span class="adj-metric-icon">
-                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/>
-                        </svg>
-                    </span>
-                    <span class="adj-metric-label">Net Dampak Persediaan</span>
+        @if($canViewNilai ?? false)
+            <div class="adj-metric-card">
+                <div class="adj-metric-top">
+                    <div class="adj-metric-header-left">
+                        <span class="adj-metric-icon">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/>
+                            </svg>
+                        </span>
+                        <span class="adj-metric-label">Net Dampak Persediaan</span>
+                    </div>
+                    <span class="adj-metric-dots">&bull;&bull;&bull;</span>
                 </div>
-                <span class="adj-metric-dots">&bull;&bull;&bull;</span>
+                <div class="adj-metric-value {{ (float) $header->total_selisih_nilai < 0 ? 'is-deficit' : ((float) $header->total_selisih_nilai > 0 ? 'is-surplus' : '') }}">
+                    {{ (float) $header->total_selisih_nilai < 0 ? '-' : ((float) $header->total_selisih_nilai > 0 ? '+' : '') }}Rp {{ number_format(abs((float) $header->total_selisih_nilai), 0, ',', '.') }}
+                </div>
+                <div class="adj-metric-footer">Dampak nilai buku persediaan</div>
             </div>
-            <div class="adj-metric-value {{ (float) $header->total_selisih_nilai < 0 ? 'is-deficit' : ((float) $header->total_selisih_nilai > 0 ? 'is-surplus' : '') }}">
-                {{ (float) $header->total_selisih_nilai < 0 ? '-' : ((float) $header->total_selisih_nilai > 0 ? '+' : '') }}Rp {{ number_format(abs((float) $header->total_selisih_nilai), 0, ',', '.') }}
-            </div>
-            <div class="adj-metric-footer">Dampak nilai buku persediaan</div>
-        </div>
+        @endif
 
         <div class="adj-metric-card">
             <div class="adj-metric-top">
@@ -220,8 +222,12 @@
                         <th class="is-right">Persediaan Awal</th>
                         <th class="is-right">Persediaan Gudang</th>
                         <th class="is-right">Selisih Qty</th>
-                        <th class="is-right">@Harga Satuan</th>
-                        <th class="is-right">Total Selisih (Rp)</th>
+                        @if($canViewHarga ?? false)
+                            <th class="is-right">@Harga Satuan</th>
+                        @endif
+                        @if($canViewNilai ?? false)
+                            <th class="is-right">Total Selisih (Rp)</th>
+                        @endif
                         <th>Keterangan / Alasan</th>
                     </tr>
                 </thead>
@@ -269,11 +275,15 @@
                             </td>
                             <td class="is-right">
                                 <div class="adj-num-main">{{ number_format($stokSistem, 2, ',', '.') }}</div>
-                                <div class="adj-num-sub">Rp {{ number_format($totalSistemNilai, 0, ',', '.') }}</div>
+                                @if($canViewNilai ?? false)
+                                    <div class="adj-num-sub">Rp {{ number_format($totalSistemNilai, 0, ',', '.') }}</div>
+                                @endif
                             </td>
                             <td class="is-right">
                                 <div class="adj-num-main">{{ number_format($stokFisik, 2, ',', '.') }}</div>
-                                <div class="adj-num-sub">Rp {{ number_format($totalFisikNilai, 0, ',', '.') }}</div>
+                                @if($canViewNilai ?? false)
+                                    <div class="adj-num-sub">Rp {{ number_format($totalFisikNilai, 0, ',', '.') }}</div>
+                                @endif
                             </td>
                             <td class="is-right">
                                 @if($selisihQty < 0)
@@ -284,14 +294,18 @@
                                     <span class="adj-pill-dot is-match"><span class="dot"></span><span>0,00</span></span>
                                 @endif
                             </td>
-                            <td class="is-right">
-                                <span class="adj-num-main">Rp {{ number_format($hargaSatuan, 0, ',', '.') }}</span>
-                            </td>
-                            <td class="is-right">
-                                <span class="adj-nilai-diff {{ $selisihNilai < 0 ? 'is-deficit' : ($selisihNilai > 0 ? 'is-surplus' : 'is-match') }}">
-                                    {{ $selisihNilai < 0 ? '-' : ($selisihNilai > 0 ? '+' : '') }}Rp {{ number_format(abs($selisihNilai), 0, ',', '.') }}
-                                </span>
-                            </td>
+                            @if($canViewHarga ?? false)
+                                <td class="is-right">
+                                    <span class="adj-num-main">Rp {{ number_format($hargaSatuan, 0, ',', '.') }}</span>
+                                </td>
+                            @endif
+                            @if($canViewNilai ?? false)
+                                <td class="is-right">
+                                    <span class="adj-nilai-diff {{ $selisihNilai < 0 ? 'is-deficit' : ($selisihNilai > 0 ? 'is-surplus' : 'is-match') }}">
+                                        {{ $selisihNilai < 0 ? '-' : ($selisihNilai > 0 ? '+' : '') }}Rp {{ number_format(abs($selisihNilai), 0, ',', '.') }}
+                                    </span>
+                                </td>
+                            @endif
                             <td>
                                 <span class="adj-catatan-text">{{ $dtl->alasan_txt ?: '-' }}</span>
                             </td>

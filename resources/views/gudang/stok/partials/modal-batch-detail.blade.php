@@ -158,8 +158,12 @@
                                             <th class="col-right">Qty Awal</th>
                                             <th class="col-right">Terpakai</th>
                                             <th class="col-right">Sisa Qty</th>
-                                            <th class="col-right">Harga Satuan</th>
-                                            <th class="col-right">Sisa Nilai</th>
+                                            @if($canViewHarga ?? false)
+                                                <th class="col-right">Harga Satuan</th>
+                                            @endif
+                                            @if($canViewNilai ?? false)
+                                                <th class="col-right">Sisa Nilai</th>
+                                            @endif
                                             <th class="col-center">Status</th>
                                         </tr>
                                     </thead>
@@ -187,7 +191,9 @@
                                         <div><span class="batch-meta-key">Lini:</span> <strong id="bmProdLini">-</strong></div>
                                         <div><span class="batch-meta-key">Varietas Singkong:</span> <strong id="bmProdVarietas">-</strong></div>
                                         <div><span class="batch-meta-key">Rendemen:</span> <strong id="bmProdRendemen">-</strong></div>
-                                        <div><span class="batch-meta-key">HPP per Kg:</span> <strong id="bmProdHpp">-</strong></div>
+                                        @if($canViewHarga ?? false)
+                                            <div><span class="batch-meta-key">HPP per Kg:</span> <strong id="bmProdHpp">-</strong></div>
+                                        @endif
                                         <div><span class="batch-meta-key">Hasil Output:</span> <strong id="bmProdQtyHasil">-</strong></div>
                                     </div>
                                 </div>
@@ -232,7 +238,9 @@
                                                 <th>Gudang</th>
                                                 <th class="col-center">Grade</th>
                                                 <th class="col-right">Qty Masuk</th>
-                                                <th class="col-right">Harga Beli</th>
+                                                @if($canViewHarga ?? false)
+                                                    <th class="col-right">Harga Beli</th>
+                                                @endif
                                             </tr>
                                         </thead>
                                         <tbody id="bmTerimaTbody"></tbody>
@@ -270,7 +278,9 @@
                                             <th>Tujuan Pemakaian</th>
                                             <th class="col-center">Grade</th>
                                             <th class="col-right">Qty Keluar</th>
-                                            <th class="col-right">Total Nilai</th>
+                                            @if($canViewNilai ?? false)
+                                                <th class="col-right">Total Nilai</th>
+                                            @endif
                                             <th>Keterangan / SPK Terkait</th>
                                         </tr>
                                     </thead>

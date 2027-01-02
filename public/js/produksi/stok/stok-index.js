@@ -77,17 +77,22 @@
         }
 
         const cfg = window.produksiStokConfig || {};
-        document.getElementById('dtlCd').textContent = item.barang_cd;
-        document.getElementById('dtlNm').textContent = item.barang_nm;
-        document.getElementById('dtlJenis').textContent = item.jenis_nm;
+        const dtlCdEl = document.getElementById('dtlCd');
+        const dtlNmEl = document.getElementById('dtlNm');
+        const dtlJenisEl = document.getElementById('dtlJenis');
+        if (dtlCdEl) dtlCdEl.textContent = item.barang_cd;
+        if (dtlNmEl) dtlNmEl.textContent = item.barang_nm;
+        if (dtlJenisEl) dtlJenisEl.textContent = item.jenis_nm;
 
         const badgeSpan = document.getElementById('dtlStatusBadge');
-        if (item.status === 'habis') {
-            badgeSpan.innerHTML = '<span class="stok-pill-badge stok-pill-habis"><span class="dot"></span><span>Habis</span></span>';
-        } else if (item.status === 'menipis') {
-            badgeSpan.innerHTML = '<span class="stok-pill-badge stok-pill-menipis"><span class="dot"></span><span>Menipis</span></span>';
-        } else {
-            badgeSpan.innerHTML = '<span class="stok-pill-badge stok-pill-aman"><span class="dot"></span><span>Aman</span></span>';
+        if (badgeSpan) {
+            if (item.status === 'habis') {
+                badgeSpan.innerHTML = '<span class="stok-pill-badge stok-pill-habis"><span class="dot"></span><span>Habis</span></span>';
+            } else if (item.status === 'menipis') {
+                badgeSpan.innerHTML = '<span class="stok-pill-badge stok-pill-menipis"><span class="dot"></span><span>Menipis</span></span>';
+            } else {
+                badgeSpan.innerHTML = '<span class="stok-pill-badge stok-pill-aman"><span class="dot"></span><span>Aman</span></span>';
+            }
         }
 
         const btnLedger = document.getElementById('dtlBtnLedger');
@@ -95,20 +100,31 @@
             btnLedger.href = cfg.ledgerUrl + '?barang_id=' + item.barang_id;
         }
 
+        const canViewHarga = Boolean(cfg.canViewHarga);
+        const canViewNilai = Boolean(cfg.canViewNilai);
+        const showNilaiCol = canViewHarga || canViewNilai;
+
         const sisaColor = item.status === 'habis' ? '#94a3b8' : (item.status === 'menipis' ? '#d97706' : '#059669');
-        document.getElementById('dtlSisaQty').innerHTML = `<span style="color: ${sisaColor}">${formatNumber(item.sisa_qty, 2)}</span> <span style="font-size: 0.75rem; font-weight: 600; color: #64748b;">${item.satuan_nm}</span>`;
-        document.getElementById('dtlMinStok').textContent = item.min_stok > 0
+        const dtlSisaQtyEl = document.getElementById('dtlSisaQty');
+        const dtlMinStokEl = document.getElementById('dtlMinStok');
+        const dtlAwalKeluarEl = document.getElementById('dtlAwalKeluar');
+        if (dtlSisaQtyEl) dtlSisaQtyEl.innerHTML = `<span style="color: ${sisaColor}">${formatNumber(item.sisa_qty, 2)}</span> <span style="font-size: 0.75rem; font-weight: 600; color: #64748b;">${item.satuan_nm}</span>`;
+        if (dtlMinStokEl) dtlMinStokEl.textContent = item.min_stok > 0
             ? `${formatNumber(item.min_stok, 0)} ${item.satuan_nm}`
             : 'Belum diatur';
-        document.getElementById('dtlAwalKeluar').innerHTML = `Output: ${formatNumber(item.qty_awal, 2)} <br> Keluar: <span style="color: #dc2626">${formatNumber(item.qty_keluar, 2)}</span>`;
-        document.getElementById('dtlNilaiTotal').textContent = 'Rp ' + formatNumber(item.nilai_total, 0);
+        if (dtlAwalKeluarEl) dtlAwalKeluarEl.innerHTML = `Output: ${formatNumber(item.qty_awal, 2)} <br> Keluar: <span style="color: #dc2626">${formatNumber(item.qty_keluar, 2)}</span>`;
+        const dtlNilaiEl = document.getElementById('dtlNilaiTotal');
+        if (dtlNilaiEl && canViewNilai) {
+            dtlNilaiEl.textContent = 'Rp ' + formatNumber(item.nilai_total || 0, 0);
+        }
 
         const tbody = document.getElementById('dtlBatchTbody');
         const countBadge = document.getElementById('dtlBatchCountBadge');
-        countBadge.textContent = `${item.batches ? item.batches.length : 0} Batch`;
+        if (countBadge) countBadge.textContent = `${item.batches ? item.batches.length : 0} Batch`;
+        if (!tbody) return;
 
         if (!item.batches || item.batches.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 2rem 1rem; color: #94a3b8;">Belum ada catatan lot hasil produksi untuk barang ini.</td></tr>';
+            tbody.innerHTML = `<tr><td colspan="${showNilaiCol ? 7 : 6}" style="text-align: center; padding: 2rem 1rem; color: #94a3b8;">Belum ada catatan lot hasil produksi untuk barang ini.</td></tr>`;
             return;
         }
 
@@ -142,10 +158,11 @@
                     <td style="text-align: right; font-weight: 700; white-space: nowrap; color: ${b.is_habis ? '#94a3b8' : '#0f172a'};">
                         ${formatNumber(b.sisa_qty, 2)} ${item.satuan_nm}
                     </td>
+                    ${showNilaiCol ? `
                     <td style="text-align: right; white-space: nowrap;">
-                        <div style="font-weight: 700; color: ${textColor}; white-space: nowrap;">Rp ${formatNumber(b.nilai, 0)}</div>
-                        <div style="font-size: 0.71rem; color: #64748b; white-space: nowrap;">@ Rp ${formatNumber(b.harga_satuan, 0)}</div>
-                    </td>
+                        ${canViewNilai && b.nilai !== null && b.nilai !== undefined ? `<div style="font-weight: 700; color: ${textColor}; white-space: nowrap;">Rp ${formatNumber(b.nilai, 0)}</div>` : ''}
+                        ${canViewHarga && b.harga_satuan !== null && b.harga_satuan !== undefined ? `<div style="font-size: 0.71rem; color: #64748b; white-space: nowrap;">@ Rp ${formatNumber(b.harga_satuan, 0)}</div>` : ''}
+                    </td>` : ''}
                     <td style="text-align: center; white-space: nowrap;">
                         ${renderBatchStatusBadge(b.is_habis)}
                     </td>

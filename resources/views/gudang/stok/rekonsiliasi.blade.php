@@ -3,7 +3,7 @@
 @section('title', 'Rekonsiliasi Persediaan & COA Neraca - ERP PT Mirasa')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/gudang/stok/stok-rekonsiliasi.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/gudang/stok/stok-rekonsiliasi.css') }}?v={{ file_exists(public_path('css/gudang/stok/stok-rekonsiliasi.css')) ? filemtime(public_path('css/gudang/stok/stok-rekonsiliasi.css')) : time() }}">
 @endpush
 
 @section('content')
@@ -55,6 +55,7 @@
     @endif
 
     <div class="rekon-kpi-grid">
+        @if($canViewNilai ?? false)
         <div class="rekon-kpi-card">
             <div class="rekon-kpi-label">Total Nilai Stok Batch</div>
             <div class="rekon-kpi-value">Rp {{ number_format($rekonData['coa_totals']['total_nilai_stok'], 0, ',', '.') }}</div>
@@ -72,6 +73,7 @@
             </div>
             <div class="rekon-kpi-note">Toleransi pembulatan Rp 1</div>
         </div>
+        @endif
         <div class="rekon-kpi-card">
             <div class="rekon-kpi-label">Deviasi Batch vs Kartu Stok</div>
             <div class="rekon-kpi-value" style="color: {{ $rekonData['summary']['total_batch_discrepancy_count'] > 0 ? '#dc2626' : '#166534' }};">
@@ -95,9 +97,11 @@
                     <tr>
                         <th>Kode COA</th>
                         <th>Nama Akun / Kelompok Persediaan</th>
-                        <th style="text-align: right;">Nilai Stok Batch</th>
-                        <th style="text-align: right;">Saldo Buku Besar COA</th>
-                        <th style="text-align: right;">Selisih (Stok - COA)</th>
+                        @if($canViewNilai ?? false)
+                            <th style="text-align: right;">Nilai Stok Batch</th>
+                            <th style="text-align: right;">Saldo Buku Besar COA</th>
+                            <th style="text-align: right;">Selisih (Stok - COA)</th>
+                        @endif
                         <th style="text-align: center;">Status</th>
                     </tr>
                 </thead>
@@ -109,11 +113,13 @@
                                 <div style="font-weight: 700;">{{ $row['label'] }}</div>
                                 <div style="font-size: 0.75rem; color: #64748b;">{{ $row['nama_akun'] }}</div>
                             </td>
-                            <td class="rekon-num">Rp {{ number_format($row['nilai_stok'], 0, ',', '.') }}</td>
-                            <td class="rekon-num">Rp {{ number_format($row['saldo_coa'], 0, ',', '.') }}</td>
-                            <td class="rekon-num" style="font-weight: 700; color: {{ abs($row['selisih']) > 1 ? '#dc2626' : '#166534' }};">
-                                Rp {{ number_format($row['selisih'], 0, ',', '.') }}
-                            </td>
+                            @if($canViewNilai ?? false)
+                                <td class="rekon-num">Rp {{ number_format($row['nilai_stok'], 0, ',', '.') }}</td>
+                                <td class="rekon-num">Rp {{ number_format($row['saldo_coa'], 0, ',', '.') }}</td>
+                                <td class="rekon-num" style="font-weight: 700; color: {{ abs($row['selisih']) > 1 ? '#dc2626' : '#166534' }};">
+                                    Rp {{ number_format($row['selisih'], 0, ',', '.') }}
+                                </td>
+                            @endif
                             <td style="text-align: center;">
                                 @if($row['status'] === 'MATCH')
                                     <span class="rekon-badge-match">SESUAI</span>
@@ -127,11 +133,13 @@
                 <tfoot>
                     <tr>
                         <td colspan="2">Total Keseluruhan Persediaan</td>
-                        <td class="rekon-num">Rp {{ number_format($rekonData['coa_totals']['total_nilai_stok'], 0, ',', '.') }}</td>
-                        <td class="rekon-num">Rp {{ number_format($rekonData['coa_totals']['total_saldo_coa'], 0, ',', '.') }}</td>
-                        <td class="rekon-num" style="color: {{ abs($rekonData['coa_totals']['total_selisih']) > 1 ? '#dc2626' : '#166534' }};">
-                            Rp {{ number_format($rekonData['coa_totals']['total_selisih'], 0, ',', '.') }}
-                        </td>
+                        @if($canViewNilai ?? false)
+                            <td class="rekon-num">Rp {{ number_format($rekonData['coa_totals']['total_nilai_stok'], 0, ',', '.') }}</td>
+                            <td class="rekon-num">Rp {{ number_format($rekonData['coa_totals']['total_saldo_coa'], 0, ',', '.') }}</td>
+                            <td class="rekon-num" style="color: {{ abs($rekonData['coa_totals']['total_selisih']) > 1 ? '#dc2626' : '#166534' }};">
+                                Rp {{ number_format($rekonData['coa_totals']['total_selisih'], 0, ',', '.') }}
+                            </td>
+                        @endif
                         <td style="text-align: center;">
                             @if(abs($rekonData['coa_totals']['total_selisih']) <= 1)
                                 <span class="rekon-badge-match">BALANCE</span>

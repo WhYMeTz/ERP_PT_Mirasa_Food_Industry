@@ -113,7 +113,7 @@
 /* 2. 4 KPI Cards Grid */
 .stok-metrics-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
     gap: 1rem;
     margin-bottom: 1.25rem;
 }
@@ -558,7 +558,7 @@
 
 .stok-mini-stats-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
     gap: 0.65rem;
     margin-bottom: 1rem;
 }

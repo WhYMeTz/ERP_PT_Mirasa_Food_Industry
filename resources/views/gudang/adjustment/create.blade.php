@@ -71,11 +71,13 @@
                     <span class="adj-summary-pill-label">Item Opname</span>
                     <span class="adj-summary-pill-count" id="topLiveItemCount">0 Item</span>
                 </div>
-                <div class="adj-summary-pill-divider"></div>
-                <div class="adj-summary-pill-col">
-                    <span class="adj-summary-pill-label">Net Selisih Nilai</span>
-                    <span class="adj-summary-pill-val" id="topLiveNetValue">Rp 0</span>
-                </div>
+                @if($canViewNilai ?? false)
+                    <div class="adj-summary-pill-divider"></div>
+                    <div class="adj-summary-pill-col">
+                        <span class="adj-summary-pill-label">Net Selisih Nilai</span>
+                        <span class="adj-summary-pill-val" id="topLiveNetValue">Rp 0</span>
+                    </div>
+                @endif
             </div>
 
             @if($isEdit)
@@ -245,9 +247,13 @@
                             <th style="width: 88px; text-align: right;">Stok Sistem</th>
                             <th class="is-highlight" style="width: 100px; text-align: right;">Fisik Aktual <span class="adj-required">*</span></th>
                             <th style="width: 85px; text-align: right;">Selisih Qty</th>
-                            <th style="width: 100px; text-align: right;">Harga / Unit</th>
-                            <th style="width: 110px; text-align: right;">Total Fisik (Rp)</th>
-                            <th class="is-highlight" style="width: 110px; text-align: right;">Nilai Selisih (Rp)</th>
+                            @if($canViewHarga ?? false)
+                                <th style="width: 100px; text-align: right;">Harga / Unit</th>
+                            @endif
+                            @if($canViewNilai ?? false)
+                                <th style="width: 110px; text-align: right;">Total Fisik (Rp)</th>
+                                <th class="is-highlight" style="width: 110px; text-align: right;">Nilai Selisih (Rp)</th>
+                            @endif
                             <th style="width: 42px; text-align: center;">Aksi</th>
                         </tr>
                     </thead>
@@ -260,9 +266,13 @@
                             <td id="tfootTotalSistemDisplay" class="adj-tfoot-val" title="Total Stok Sistem">0,00</td>
                             <td id="tfootTotalFisikDisplay" class="adj-tfoot-val is-fisik" title="Total Fisik Aktual">0,00</td>
                             <td id="tfootTotalSelisihDisplay" class="adj-tfoot-val" title="Total Selisih Qty">0,00</td>
-                            <td></td>
-                            <td id="tfootTotalFisikNilaiDisplay" class="adj-tfoot-val" title="Total Nilai Fisik">Rp 0</td>
-                            <td id="tfootTotalSelisihNilaiDisplay" class="adj-tfoot-val" title="Total Nilai Selisih">Rp 0</td>
+                            @if($canViewHarga ?? false)
+                                <td></td>
+                            @endif
+                            @if($canViewNilai ?? false)
+                                <td id="tfootTotalFisikNilaiDisplay" class="adj-tfoot-val" title="Total Nilai Fisik">Rp 0</td>
+                                <td id="tfootTotalSelisihNilaiDisplay" class="adj-tfoot-val" title="Total Nilai Selisih">Rp 0</td>
+                            @endif
                             <td></td>
                         </tr>
                     </tfoot>
@@ -321,13 +331,15 @@
                     <span id="summarySelisihQty" class="adj-fin-val">0</span>
                 </div>
 
-                <div class="adj-grand-total-box">
-                    <div>
-                        <span class="adj-grand-label">Net Selisih Nilai:</span>
-                        <span class="adj-grand-sub">Dampak valuasi persediaan</span>
+                @if($canViewNilai ?? false)
+                    <div class="adj-grand-total-box">
+                        <div>
+                            <span class="adj-grand-label">Net Selisih Nilai:</span>
+                            <span class="adj-grand-sub">Dampak valuasi persediaan</span>
+                        </div>
+                        <div class="adj-grand-total-val" id="summarySelisihNilai">Rp 0</div>
                     </div>
-                    <div class="adj-grand-total-val" id="summarySelisihNilai">Rp 0</div>
-                </div>
+                @endif
 
                 <div class="adj-action-bar">
                     <a href="{{ route('gudang.adjustment.index') }}" class="btn-dock-cancel">
@@ -363,7 +375,9 @@
             ajaxBarangByGudangUrl: "{{ route('gudang.adjustment.ajax-barang-by-gudang') }}",
             ajaxBulkStokUrl: "{{ route('gudang.adjustment.ajax_bulk_stok') }}",
             isEdit: @json((bool) $isEdit),
-            initialItems: @json($initialItems ?? [])
+            initialItems: @json($initialItems ?? []),
+            canViewHarga: @json((bool) ($canViewHarga ?? false)),
+            canViewNilai: @json((bool) ($canViewNilai ?? false))
         };
     </script>
     <script src="{{ asset('js/gudang/adjustment/adjustment-form.js') }}?v={{ file_exists(public_path('js/gudang/adjustment/adjustment-form.js')) ? filemtime(public_path('js/gudang/adjustment/adjustment-form.js')) : time() }}"></script>

@@ -56,6 +56,7 @@ class TransferGudangController extends Controller
 
         $transfers = $this->transferService->getPaginated($filters, $perPage);
         $kpiCounts = $this->transferService->getKpiCounts($filters);
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
 
         $hasActiveFilter = trim((string) ($filters['search'] ?? '')) !== ''
             || !empty($filters['gudang_asal_id'])
@@ -69,14 +70,20 @@ class TransferGudangController extends Controller
             $html = view('gudang.transfer.partials.table-content', compact(
                 'transfers',
                 'perPage',
-                'hasActiveFilter'
+                'hasActiveFilter',
+                'canViewHarga',
+                'canViewNilai'
             ))->render();
 
             return response()->json([
-                'status'     => 'success',
-                'html'       => $html,
-                'total'      => $transfers->total(),
-                'has_filter' => $hasActiveFilter,
+                'status'      => 'success',
+                'html'        => $html,
+                'total'       => $transfers->total(),
+                'has_filter'  => $hasActiveFilter,
+                'permissions' => [
+                    'can_view_harga' => $canViewHarga,
+                    'can_view_nilai' => $canViewNilai,
+                ],
             ]);
         }
 
@@ -85,7 +92,16 @@ class TransferGudangController extends Controller
             ->orderBy('gudang_nm')
             ->get();
 
-        return view('gudang.transfer.index', compact('transfers', 'filters', 'gudangList', 'kpiCounts', 'perPage', 'hasActiveFilter'));
+        return view('gudang.transfer.index', compact(
+            'transfers',
+            'filters',
+            'gudangList',
+            'kpiCounts',
+            'perPage',
+            'hasActiveFilter',
+            'canViewHarga',
+            'canViewNilai'
+        ));
     }
 
     /**
@@ -109,13 +125,14 @@ class TransferGudangController extends Controller
         }
 
         $items = $this->transferService->getExportItems($filters);
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
         $filename = 'transfer-antar-gudang-' . now()->format('Ymd-His') . '.csv';
 
-        return response()->streamDownload(function () use ($items) {
+        return response()->streamDownload(function () use ($items, $canViewHarga, $canViewNilai) {
             $handle = fopen('php://output', 'w');
             fwrite($handle, "\xEF\xBB\xBF");
 
-            fputcsv($handle, [
+            $headers = [
                 'No',
                 'No Transfer',
                 'Tanggal',
@@ -137,10 +154,16 @@ class TransferGudangController extends Controller
                 'Qty Terima',
                 'Qty Selisih',
                 'Satuan',
-                'Harga Satuan',
-                'Total Nilai',
-                'Catatan',
-            ]);
+            ];
+            if ($canViewHarga) {
+                $headers[] = 'Harga Satuan';
+            }
+            if ($canViewNilai) {
+                $headers[] = 'Total Nilai';
+            }
+            $headers[] = 'Catatan';
+
+            fputcsv($handle, $headers);
 
             foreach ($items as $idx => $item) {
                 $hdr = $item->header;
@@ -148,7 +171,7 @@ class TransferGudangController extends Controller
                 $qtyTerima = $item->qty_terima !== null ? (float) $item->qty_terima : ($hdr?->isInTransit() ? 0.0 : $qtyKirim);
                 $qtySelisih = (float) ($item->qty_selisih ?? 0);
 
-                fputcsv($handle, [
+                $row = [
                     $idx + 1,
                     $hdr?->transfer_no ?? '-',
                     $hdr?->transfer_tgl ? $hdr->transfer_tgl->format('Y-m-d') : '-',
@@ -170,10 +193,16 @@ class TransferGudangController extends Controller
                     $item->qty_terima !== null ? number_format($qtyTerima, 4, '.', '') : '-',
                     number_format($qtySelisih, 4, '.', ''),
                     $item->barang?->satuanDasar?->satuan_nm ?? 'Unit',
-                    number_format((float) $item->harga_satuan, 2, '.', ''),
-                    number_format((float) $item->total_harga, 2, '.', ''),
-                    $item->catatan_txt ?: ($hdr?->catatan_txt ?: '-'),
-                ]);
+                ];
+                if ($canViewHarga) {
+                    $row[] = number_format((float) $item->harga_satuan, 2, '.', '');
+                }
+                if ($canViewNilai) {
+                    $row[] = number_format((float) $item->total_harga, 2, '.', '');
+                }
+                $row[] = $item->catatan_txt ?: ($hdr?->catatan_txt ?: '-');
+
+                fputcsv($handle, $row);
             }
 
             fclose($handle);
@@ -196,8 +225,9 @@ class TransferGudangController extends Controller
             ->get();
 
         $suggestedNo = $this->codeGenerator->generateTransferNo();
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
 
-        return view('gudang.transfer.create', compact('allowedGudangs', 'allGudangs', 'suggestedNo'));
+        return view('gudang.transfer.create', compact('allowedGudangs', 'allGudangs', 'suggestedNo', 'canViewHarga', 'canViewNilai'));
     }
 
     /**
@@ -301,20 +331,34 @@ class TransferGudangController extends Controller
             ->orderByDesc('jurnal_id')
             ->get();
 
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
+
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
                 'status' => 'success',
-                'data'   => $this->buildTransferDetailPayload($transfer, $relatedJurnals, $user),
+                'data'   => $this->buildTransferDetailPayload($transfer, $relatedJurnals, $user, $canViewHarga, $canViewNilai),
             ]);
         }
 
-        return view('gudang.transfer.show', compact('transfer', 'relatedJurnals'));
+        return view('gudang.transfer.show', compact('transfer', 'relatedJurnals', 'canViewHarga', 'canViewNilai'));
+    }
+
+    /**
+     * Ambil flag visibilitas harga satuan dan nilai persediaan untuk user aktif.
+     */
+    protected function getStokVisibility(): array
+    {
+        $user = Auth::user();
+        return [
+            (bool) ($user && $user->canViewStokHarga()),
+            (bool) ($user && $user->canViewStokNilai()),
+        ];
     }
 
     /**
      * Bangun payload JSON terstruktur untuk popup detail transfer & audit trail
      */
-    protected function buildTransferDetailPayload(DatTransferHdr $transfer, $relatedJurnals, $user): array
+    protected function buildTransferDetailPayload(DatTransferHdr $transfer, $relatedJurnals, $user, bool $canViewHarga = false, bool $canViewNilai = false): array
     {
         $statusMeta = $this->resolveTransferStatusMeta($transfer);
         $voidAudit = $transfer->void_audit_info;
@@ -329,7 +373,7 @@ class TransferGudangController extends Controller
         $canVoid = ($transfer->isPosted() || $transfer->isInTransit())
             && ($user?->canVoidTransfer() ?? false);
 
-        $items = $transfer->details->map(function ($dtl) {
+        $items = $transfer->details->map(function ($dtl) use ($canViewHarga, $canViewNilai) {
             return [
                 'transfer_dtl_id' => $dtl->transfer_dtl_id,
                 'barang_id'       => $dtl->barang_id,
@@ -343,8 +387,8 @@ class TransferGudangController extends Controller
                 'qty_terima'      => $dtl->qty_terima !== null ? (float) $dtl->qty_terima : null,
                 'qty_selisih'     => (float) ($dtl->qty_selisih ?? 0),
                 'qty_dikembalikan'=> (float) ($dtl->qty_dikembalikan ?? 0),
-                'harga_satuan'    => (float) $dtl->harga_satuan,
-                'total_harga'     => (float) $dtl->total_harga,
+                'harga_satuan'    => $canViewHarga ? (float) $dtl->harga_satuan : null,
+                'total_harga'     => $canViewNilai ? (float) $dtl->total_harga : null,
                 'catatan_txt'     => $dtl->catatan_txt,
             ];
         })->values();
@@ -370,7 +414,7 @@ class TransferGudangController extends Controller
                 default                 => $transfer->loan_status_st ?: 'Dipinjamkan',
             };
 
-            $riwayatPengembalian = $transfer->pengembalianList->map(function ($ret) {
+            $riwayatPengembalian = $transfer->pengembalianList->map(function ($ret) use ($canViewNilai) {
                 $retMeta = $this->resolveTransferStatusMeta($ret);
                 return [
                     'transfer_id'   => $ret->transfer_id,
@@ -380,7 +424,7 @@ class TransferGudangController extends Controller
                     'gudang_asal'   => $ret->gudangAsal?->gudang_nm ?? '-',
                     'gudang_tujuan' => $ret->gudangTujuan?->gudang_nm ?? '-',
                     'total_qty'     => (float) $ret->total_qty,
-                    'total_nilai'   => (float) $ret->total_nilai,
+                    'total_nilai'   => $canViewNilai ? (float) $ret->total_nilai : null,
                     'status_label'  => $retMeta['status_label'],
                     'status_tone'   => $retMeta['status_tone'],
                     'show_url'      => route('gudang.transfer.show', $ret->transfer_id),
@@ -391,23 +435,23 @@ class TransferGudangController extends Controller
                 'loan_status_st'           => $transfer->loan_status_st,
                 'loan_status_label'        => $loanLabel,
                 'loan_status_tone'         => $loanTone,
-                'total_nilai_pinjaman'     => $totalNilaiPinjam,
-                'total_nilai_dikembalikan' => $totalNilaiKembali,
-                'sisa_nilai_pinjaman'      => max(0, $totalNilaiPinjam - $totalNilaiKembali),
+                'total_nilai_pinjaman'     => $canViewNilai ? $totalNilaiPinjam : null,
+                'total_nilai_dikembalikan' => $canViewNilai ? $totalNilaiKembali : null,
+                'sisa_nilai_pinjaman'      => $canViewNilai ? max(0, $totalNilaiPinjam - $totalNilaiKembali) : null,
                 'total_qty_pinjam'         => $totalQtyKirim,
                 'total_qty_dikembalikan'   => $totalQtyKembali,
                 'riwayat_pengembalian'     => $riwayatPengembalian,
             ];
         }
 
-        $jurnals = $relatedJurnals->map(function ($j) {
+        $jurnals = $relatedJurnals->map(function ($j) use ($canViewNilai) {
             return [
                 'jurnal_id'   => $j->jurnal_id,
                 'jurnal_no'   => $j->jurnal_no,
                 'tgl_jurnal'  => $j->tgl_jurnal ? $j->tgl_jurnal->format('d/m/Y') : '-',
                 'keterangan'  => $j->keterangan ?? '-',
-                'total_debet' => (float) ($j->total_debet ?? 0),
-                'total_kredit'=> (float) ($j->total_kredit ?? 0),
+                'total_debet' => $canViewNilai ? (float) ($j->total_debet ?? 0) : null,
+                'total_kredit'=> $canViewNilai ? (float) ($j->total_kredit ?? 0) : null,
                 'show_url'    => route('keuangan.jurnal.show', $j->jurnal_id),
             ];
         })->values();
@@ -440,7 +484,7 @@ class TransferGudangController extends Controller
                 'loan_status_st'         => $transfer->loan_status_st ?? 'NONE',
                 'return_mode'            => $transfer->return_mode,
                 'total_qty'              => (float) $transfer->total_qty,
-                'total_nilai'            => (float) $transfer->total_nilai,
+                'total_nilai'            => $canViewNilai ? (float) $transfer->total_nilai : null,
                 'parent_pinjaman'        => $transfer->parentPinjaman ? [
                     'transfer_id' => $transfer->parentPinjaman->transfer_id,
                     'transfer_no' => $transfer->parentPinjaman->transfer_no,
@@ -467,9 +511,11 @@ class TransferGudangController extends Controller
                 'voided' => $voidAudit,
             ],
             'permissions'   => [
-                'can_receive' => $canReceive,
-                'can_return'  => $canReturn,
-                'can_void'    => $canVoid,
+                'can_receive'    => $canReceive,
+                'can_return'     => $canReturn,
+                'can_void'       => $canVoid,
+                'can_view_harga' => $canViewHarga,
+                'can_view_nilai' => $canViewNilai,
             ],
         ];
     }
@@ -617,10 +663,23 @@ class TransferGudangController extends Controller
         }
 
         $batches = $this->transferService->getAvailableStockBatches($gudangId, $barangId);
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
+
+        if (!$canViewHarga) {
+            $batches = collect($batches)->map(function ($batch) {
+                $arr = is_array($batch) ? $batch : $batch->toArray();
+                unset($arr['harga_satuan']);
+                return $arr;
+            })->values();
+        }
 
         return response()->json([
             'status'          => 'success',
             'is_cross_entity' => $isCrossEntity,
+            'permissions'     => [
+                'can_view_harga' => $canViewHarga,
+                'can_view_nilai' => $canViewNilai,
+            ],
             'data'            => $batches,
         ]);
     }
@@ -701,9 +760,45 @@ class TransferGudangController extends Controller
                 ], 403);
             }
 
+            [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
+
+            if (!$canViewNilai && isset($data['pinjaman']) && is_array($data['pinjaman'])) {
+                $data['pinjaman']['total_nilai_pinjaman'] = null;
+                $data['pinjaman']['total_nilai_dikembalikan'] = null;
+                $data['pinjaman']['nilai_in_transit'] = null;
+                $data['pinjaman']['sisa_nilai_pinjaman'] = null;
+            }
+
+            if ((!$canViewHarga || !$canViewNilai) && isset($data['items']) && is_iterable($data['items'])) {
+                $data['items'] = collect($data['items'])->map(function ($item) use ($canViewHarga, $canViewNilai) {
+                    $arr = is_array($item) ? $item : (array) $item;
+                    if (!$canViewHarga) {
+                        $arr['harga_satuan'] = null;
+                    }
+                    if (!$canViewNilai) {
+                        $arr['sisa_nilai'] = null;
+                    }
+                    return $arr;
+                })->values()->all();
+            }
+
+            if (!$canViewHarga && isset($data['available_batches']) && is_iterable($data['available_batches'])) {
+                $data['available_batches'] = collect($data['available_batches'])->map(function ($batch) {
+                    $arr = is_array($batch) ? $batch : $batch->toArray();
+                    unset($arr['harga_satuan']);
+                    return $arr;
+                })->values()->all();
+            }
+
+            $data['permissions'] = [
+                'can_view_harga' => $canViewHarga,
+                'can_view_nilai' => $canViewNilai,
+            ];
+
             return response()->json([
-                'status' => 'success',
-                'data'   => $data,
+                'status'      => 'success',
+                'permissions' => $data['permissions'],
+                'data'        => $data,
             ]);
         } catch (Exception $e) {
             return response()->json([

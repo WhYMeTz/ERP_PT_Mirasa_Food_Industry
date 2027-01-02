@@ -626,15 +626,17 @@ function addAdjustmentRow() {
             <span id="badgeSelisih_${rowCounter}" class="badge-selisih-qty match">0,00</span>
             <input type="hidden" id="selisihQty_${rowCounter}" value="0">
         </td>
+        ${(window.adjConfig && window.adjConfig.canViewHarga) ? `
         <td class="adj-td-right">
             <span id="hargaSatuanDisplay_${rowCounter}" class="adj-harga-val">Rp 0</span>
-        </td>
+        </td>` : ''}
+        ${(window.adjConfig && window.adjConfig.canViewNilai) ? `
         <td class="adj-td-right">
             <span id="totalFisikDisplay_${rowCounter}" class="adj-total-fisik-val">Rp 0</span>
         </td>
         <td class="adj-td-right" id="cellSelisihNilai_${rowCounter}">
             <span id="totalSelisihNilaiDisplay_${rowCounter}" class="adj-selisih-nilai-val">Rp 0</span>
-        </td>
+        </td>` : ''}
         <td class="adj-td-center">
             ${deleteButtonHtml}
         </td>

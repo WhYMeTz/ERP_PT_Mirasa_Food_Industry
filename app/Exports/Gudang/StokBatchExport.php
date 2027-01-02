@@ -20,6 +20,7 @@ class StokBatchExport
     protected ?string $search;
     protected string $printedBy;
     protected string $printedAt;
+    protected bool $canViewNilai;
 
     public function __construct(
         $batches,
@@ -28,7 +29,8 @@ class StokBatchExport
         ?string $fefoFilter,
         ?string $search,
         string $printedBy,
-        string $printedAt
+        string $printedAt,
+        bool $canViewNilai = true
     ) {
         $this->batches = $batches;
         $this->gudangNm = $gudangNm;
@@ -37,6 +39,7 @@ class StokBatchExport
         $this->search = $search;
         $this->printedBy = $printedBy;
         $this->printedAt = $printedAt;
+        $this->canViewNilai = $canViewNilai;
     }
 
     public function download(string $filename): StreamedResponse
@@ -61,11 +64,13 @@ class StokBatchExport
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Lacak Stok Batch');
 
-        $sheet->mergeCells('A1:K1');
+        $lastCol = $this->canViewNilai ? 'K' : 'J';
+
+        $sheet->mergeCells("A1:{$lastCol}1");
         $sheet->setCellValue('A1', 'PT MIRASA FOOD INDUSTRY');
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FF0F172A'));
 
-        $sheet->mergeCells('A2:K2');
+        $sheet->mergeCells("A2:{$lastCol}2");
         $sheet->setCellValue('A2', 'LAPORAN LACAK STOK BAHAN BAKU & PENOLONG (PER BATCH FIFO/FEFO)');
         $sheet->getStyle('A2')->getFont()->setBold(true)->setSize(11)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FF0F172A'));
 
@@ -73,7 +78,7 @@ class StokBatchExport
         $sheet->setCellValue('A5', 'Filter Status: ' . ($this->statusFilter ? strtoupper($this->statusFilter) : 'SEMUA') . ($this->fefoFilter ? ' | FEFO: ' . strtoupper($this->fefoFilter) : ''));
         $sheet->setCellValue('G4', 'Dicetak Oleh: ' . $this->printedBy);
         $sheet->setCellValue('G5', 'Tanggal Cetak: ' . $this->printedAt);
-        $sheet->getStyle('A4:K5')->getFont()->setSize(9)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FF475569'));
+        $sheet->getStyle("A4:{$lastCol}5")->getFont()->setSize(9)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FF475569'));
 
         $headers = [
             'A7' => 'NO',
@@ -86,14 +91,16 @@ class StokBatchExport
             'H7' => 'STATUS BATCH',
             'I7' => 'SISA STOK',
             'J7' => 'SATUAN',
-            'K7' => 'NILAI PERSEDIAAN (RP)',
         ];
+        if ($this->canViewNilai) {
+            $headers['K7'] = 'NILAI PERSEDIAAN (RP)';
+        }
 
         foreach ($headers as $cell => $text) {
             $sheet->setCellValue($cell, $text);
         }
 
-        $sheet->getStyle('A7:K7')->applyFromArray([
+        $sheet->getStyle("A7:{$lastCol}7")->applyFromArray([
             'font' => [
                 'bold'  => true,
                 'size'  => 9,
@@ -138,9 +145,11 @@ class StokBatchExport
             $sheet->setCellValue('H' . $row, $statusBatch);
             $sheet->setCellValue('I' . $row, $sisa);
             $sheet->setCellValue('J' . $row, $b->barang?->satuanDasar?->satuan_cd ?? 'KG');
-            $sheet->setCellValue('K' . $row, $nilai);
+            if ($this->canViewNilai) {
+                $sheet->setCellValue('K' . $row, $nilai);
+            }
 
-            $sheet->getStyle('A' . $row . ':K' . $row)->applyFromArray([
+            $sheet->getStyle('A' . $row . ':' . $lastCol . $row)->applyFromArray([
                 'font' => ['size' => 9],
                 'borders' => [
                     'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['argb' => 'FFE2E8F0']],
@@ -154,9 +163,11 @@ class StokBatchExport
             $sheet->getStyle('F' . $row . ':H' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $sheet->getStyle('J' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $sheet->getStyle('I' . $row)->getNumberFormat()->setFormatCode('#,##0.00');
-            $sheet->getStyle('K' . $row)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER_COMMA_SEPARATED1);
             $sheet->getStyle('I' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-            $sheet->getStyle('K' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+            if ($this->canViewNilai) {
+                $sheet->getStyle('K' . $row)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER_COMMA_SEPARATED1);
+                $sheet->getStyle('K' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+            }
 
             $row++;
         }
@@ -166,9 +177,11 @@ class StokBatchExport
         $sheet->setCellValue('A' . $row, 'TOTAL KESELURUHAN');
         $sheet->setCellValue('I' . $row, $totalSisa);
         $sheet->setCellValue('J' . $row, '');
-        $sheet->setCellValue('K' . $row, $totalNilai);
+        if ($this->canViewNilai) {
+            $sheet->setCellValue('K' . $row, $totalNilai);
+        }
 
-        $sheet->getStyle('A' . $row . ':K' . $row)->applyFromArray([
+        $sheet->getStyle('A' . $row . ':' . $lastCol . $row)->applyFromArray([
             'font' => ['bold' => true, 'size' => 9.5, 'color' => ['argb' => 'FF0F172A']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFE2E8F0']],
             'borders' => [
@@ -177,9 +190,11 @@ class StokBatchExport
         ]);
         $sheet->getStyle('A' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
         $sheet->getStyle('I' . $row)->getNumberFormat()->setFormatCode('#,##0.00');
-        $sheet->getStyle('K' . $row)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER_COMMA_SEPARATED1);
+        if ($this->canViewNilai) {
+            $sheet->getStyle('K' . $row)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER_COMMA_SEPARATED1);
+        }
 
-        foreach (range('A', 'K') as $col) {
+        foreach (range('A', $lastCol) as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 

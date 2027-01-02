@@ -318,10 +318,12 @@
                 <div class="kpi-mini-label">Total Saldo Fisik</div>
                 <div class="kpi-mini-value">{{ number_format($totals['total_stok_akhir'] ?? 0, 2, ',', '.') }}</div>
             </td>
+            @if($canViewNilai ?? false)
             <td class="kpi-mini-card" style="border-left: 3px solid #16a34a;">
                 <div class="kpi-mini-label">Total Nilai Stok</div>
                 <div class="kpi-mini-value" style="color: #16a34a;">Rp {{ number_format($totals['total_nilai'] ?? 0, 0, ',', '.') }}</div>
             </td>
+            @endif
             <td class="kpi-mini-card" style="border-left: 3px solid #dc2626;">
                 <div class="kpi-mini-label">Alert Rendah / Habis</div>
                 <div class="kpi-mini-value" style="color: #dc2626;">
@@ -345,7 +347,9 @@
                 <th style="width: 65px; text-align: right;">Total IN</th>
                 <th style="width: 65px; text-align: right;">Total OUT</th>
                 <th style="width: 65px; text-align: right;">Stok Akhir</th>
-                <th style="width: 90px; text-align: right;">Nilai Persediaan</th>
+                @if($canViewNilai ?? false)
+                    <th style="width: 90px; text-align: right;">Nilai Persediaan</th>
+                @endif
                 <th style="width: 50px; text-align: center;">Status</th>
             </tr>
         </thead>
@@ -370,14 +374,16 @@
                     <td style="text-align: right; color: #16a34a; font-weight: 600;">+{{ number_format((float) ($item->total_masuk ?? 0), 2, ',', '.') }}</td>
                     <td style="text-align: right; color: #dc2626; font-weight: 600;">-{{ number_format((float) ($item->total_keluar ?? 0), 2, ',', '.') }}</td>
                     <td style="text-align: right; font-weight: bold; color: #0f172a;">{{ number_format((float) ($item->stok_akhir ?? 0), 2, ',', '.') }}</td>
-                    <td style="text-align: right; font-weight: 600; color: #0f766e;">Rp {{ number_format((float) ($item->nilai_persediaan ?? 0), 0, ',', '.') }}</td>
+                    @if($canViewNilai ?? false)
+                        <td style="text-align: right; font-weight: 600; color: #0f766e;">Rp {{ number_format((float) ($item->nilai_persediaan ?? 0), 0, ',', '.') }}</td>
+                    @endif
                     <td style="text-align: center;">
                         <span class="badge-status {{ $statusClass }}">{{ $item->status }}</span>
                     </td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="12" style="text-align: center; padding: 18px; color: #94a3b8;">
+                    <td colspan="{{ ($canViewNilai ?? false) ? 12 : 11 }}" style="text-align: center; padding: 18px; color: #94a3b8;">
                         Tidak ada data stok komoditas yang sesuai kriteria filter.
                     </td>
                 </tr>
@@ -398,9 +404,11 @@
                     <td style="text-align: right; color: #0f172a; font-size: 7.5pt;">
                         {{ number_format($totals['total_stok_akhir'] ?? 0, 2, ',', '.') }}
                     </td>
-                    <td style="text-align: right; color: #0f766e; font-size: 7.5pt;">
-                        Rp {{ number_format($totals['total_nilai'] ?? 0, 0, ',', '.') }}
-                    </td>
+                    @if($canViewNilai ?? false)
+                        <td style="text-align: right; color: #0f766e; font-size: 7.5pt;">
+                            Rp {{ number_format($totals['total_nilai'] ?? 0, 0, ',', '.') }}
+                        </td>
+                    @endif
                     <td></td>
                 </tr>
             </tfoot>

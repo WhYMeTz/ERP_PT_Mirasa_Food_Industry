@@ -327,25 +327,31 @@
     </table>
 
     {{-- TABEL MUTASI 2-TINGKAT HEADER --}}
+    @php
+        $showHarga = $canViewHarga ?? false;
+        $showNilai = $canViewNilai ?? false;
+        $groupColspan = 1 + ($showHarga ? 1 : 0) + ($showNilai ? 1 : 0);
+        $emptyColspan = 2 + (3 * $groupColspan);
+    @endphp
     <table class="data-table">
         <thead>
             <tr>
                 <th rowspan="2" style="width: 58px;">Tanggal</th>
                 <th rowspan="2" style="width: 190px;">Keterangan</th>
-                <th colspan="3">Masuk</th>
-                <th colspan="3">Keluar</th>
-                <th colspan="3">Saldo</th>
+                <th colspan="{{ $groupColspan }}">Masuk</th>
+                <th colspan="{{ $groupColspan }}">Keluar</th>
+                <th colspan="{{ $groupColspan }}">Saldo</th>
             </tr>
             <tr>
                 <th style="width: 52px;">QTY</th>
-                <th style="width: 62px;">Harga</th>
-                <th style="width: 74px;">Total</th>
+                @if($showHarga)<th style="width: 62px;">Harga</th>@endif
+                @if($showNilai)<th style="width: 74px;">Total</th>@endif
                 <th style="width: 52px;">QTY</th>
-                <th style="width: 62px;">Harga</th>
-                <th style="width: 74px;">Total</th>
+                @if($showHarga)<th style="width: 62px;">Harga</th>@endif
+                @if($showNilai)<th style="width: 74px;">Total</th>@endif
                 <th style="width: 52px;">QTY</th>
-                <th style="width: 62px;">Harga</th>
-                <th style="width: 76px;">Total</th>
+                @if($showHarga)<th style="width: 62px;">Harga</th>@endif
+                @if($showNilai)<th style="width: 76px;">Total</th>@endif
             </tr>
         </thead>
         <tbody>
@@ -390,18 +396,18 @@
                     <td class="text-center">{{ $row->transaksi_tgl ? \Carbon\Carbon::parse($row->transaksi_tgl)->format('d/m/y') : '-' }}</td>
                     <td class="text-left">{{ $ketText }}</td>
                     <td class="text-right">{{ $fmtQty($mQty) }}</td>
-                    <td class="text-right">{{ $mQty > 0 ? $fmtNum($mHarga) : '-' }}</td>
-                    <td class="text-right">{{ $mQty > 0 ? $fmtNum($mTotal) : '-' }}</td>
+                    @if($showHarga)<td class="text-right">{{ $mQty > 0 ? $fmtNum($mHarga) : '-' }}</td>@endif
+                    @if($showNilai)<td class="text-right">{{ $mQty > 0 ? $fmtNum($mTotal) : '-' }}</td>@endif
                     <td class="text-right">{{ $fmtQty($kQty) }}</td>
-                    <td class="text-right">{{ $kQty > 0 ? $fmtNum($kHarga) : '-' }}</td>
-                    <td class="text-right">{{ $kQty > 0 ? $fmtNum($kTotal) : '-' }}</td>
+                    @if($showHarga)<td class="text-right">{{ $kQty > 0 ? $fmtNum($kHarga) : '-' }}</td>@endif
+                    @if($showNilai)<td class="text-right">{{ $kQty > 0 ? $fmtNum($kTotal) : '-' }}</td>@endif
                     <td class="text-right" style="font-weight: bold;">{{ $fmtQty($sQty) }}</td>
-                    <td class="text-right">{{ $fmtNum($sHarga) }}</td>
-                    <td class="text-right" style="font-weight: bold;">{{ $fmtNum($sTotal) }}</td>
+                    @if($showHarga)<td class="text-right">{{ $fmtNum($sHarga) }}</td>@endif
+                    @if($showNilai)<td class="text-right" style="font-weight: bold;">{{ $fmtNum($sTotal) }}</td>@endif
                 </tr>
             @empty
                 <tr>
-                    <td colspan="11" class="text-center" style="padding: 14px; color: #64748b;">Tidak ada riwayat mutasi pada periode ini.</td>
+                    <td colspan="{{ $emptyColspan }}" class="text-center" style="padding: 14px; color: #64748b;">Tidak ada riwayat mutasi pada periode ini.</td>
                 </tr>
             @endforelse
         </tbody>
@@ -409,14 +415,14 @@
             <tr class="total-row">
                 <td colspan="2" class="text-center">TOTAL</td>
                 <td class="text-right">{{ $totalMasukQty > 0 ? $fmtQty($totalMasukQty) : '0' }}</td>
-                <td></td>
-                <td class="text-right">{{ $totalMasukNilai > 0 ? $fmtNum($totalMasukNilai) : '0' }}</td>
+                @if($showHarga)<td></td>@endif
+                @if($showNilai)<td class="text-right">{{ $totalMasukNilai > 0 ? $fmtNum($totalMasukNilai) : '0' }}</td>@endif
                 <td class="text-right">{{ $totalKeluarQty > 0 ? $fmtQty($totalKeluarQty) : '0' }}</td>
-                <td></td>
-                <td class="text-right">{{ $totalKeluarNilai > 0 ? $fmtNum($totalKeluarNilai) : '0' }}</td>
+                @if($showHarga)<td></td>@endif
+                @if($showNilai)<td class="text-right">{{ $totalKeluarNilai > 0 ? $fmtNum($totalKeluarNilai) : '0' }}</td>@endif
                 <td class="text-right">{{ $lastSaldoQty > 0 ? $fmtQty($lastSaldoQty) : '0' }}</td>
-                <td></td>
-                <td class="text-right">{{ $lastSaldoTotal > 0 ? $fmtNum($lastSaldoTotal) : '0' }}</td>
+                @if($showHarga)<td></td>@endif
+                @if($showNilai)<td class="text-right">{{ $lastSaldoTotal > 0 ? $fmtNum($lastSaldoTotal) : '0' }}</td>@endif
             </tr>
         </tfoot>
     </table>

@@ -652,6 +652,7 @@ function renderTransferDetailModal(data) {
     document.getElementById('detailValCatatan').textContent = hdr.catatan_txt || '-';
 
     // Progres Pinjaman
+    const canViewNilai = Boolean(perms.can_view_nilai);
     const loanSection = document.getElementById('detailModalLoanSection');
     const colReturnedHead = document.getElementById('detailColReturnedHead');
     const isPinjaman = hdr.tipe_transfer === 'PINJAMAN';
@@ -663,9 +664,18 @@ function renderTransferDetailModal(data) {
                 <span>${escapeHtml(loan.loan_status_label || '-')}</span>
             </span>
         `;
-        document.getElementById('detailLoanTotalNilai').textContent = formatCurrencyId(loan.total_nilai_pinjaman);
-        document.getElementById('detailLoanKembaliNilai').textContent = formatCurrencyId(loan.total_nilai_dikembalikan);
-        document.getElementById('detailLoanSisaNilai').textContent = formatCurrencyId(loan.sisa_nilai_pinjaman);
+        const totalNilaiWrap = document.getElementById('detailLoanTotalNilaiWrap');
+        const kembaliNilaiWrap = document.getElementById('detailLoanKembaliNilaiWrap');
+        const sisaNilaiWrap = document.getElementById('detailLoanSisaNilaiWrap');
+        if (totalNilaiWrap) totalNilaiWrap.classList.toggle('is-hidden', !canViewNilai);
+        if (kembaliNilaiWrap) kembaliNilaiWrap.classList.toggle('is-hidden', !canViewNilai);
+        if (sisaNilaiWrap) sisaNilaiWrap.classList.toggle('is-hidden', !canViewNilai);
+
+        if (canViewNilai) {
+            document.getElementById('detailLoanTotalNilai').textContent = formatCurrencyId(loan.total_nilai_pinjaman);
+            document.getElementById('detailLoanKembaliNilai').textContent = formatCurrencyId(loan.total_nilai_dikembalikan);
+            document.getElementById('detailLoanSisaNilai').textContent = formatCurrencyId(loan.sisa_nilai_pinjaman);
+        }
         document.getElementById('detailLoanQtyProgress').textContent =
             `${formatQtyId(loan.total_qty_dikembalikan)} / ${formatQtyId(loan.total_qty_pinjam)}`;
         if (colReturnedHead) colReturnedHead.classList.remove('is-hidden');
@@ -753,6 +763,8 @@ function renderTransferDetailModal(data) {
     // Riwayat Pengembalian (jika Pinjaman)
     const retWrap = document.getElementById('detailModalReturnHistoryWrap');
     const retBody = document.getElementById('detailModalReturnHistoryBody');
+    const retNilaiHead = document.getElementById('detailReturnColNilaiHead');
+    if (retNilaiHead) retNilaiHead.classList.toggle('is-hidden', !canViewNilai);
     const retList = loan && Array.isArray(loan.riwayat_pengembalian) ? loan.riwayat_pengembalian : [];
     if (isPinjaman && retList.length > 0 && retWrap && retBody) {
         retWrap.classList.remove('is-hidden');
@@ -762,7 +774,7 @@ function renderTransferDetailModal(data) {
                 <td>${escapeHtml(r.transfer_tgl)}</td>
                 <td>${escapeHtml(r.return_mode || '-')}</td>
                 <td class="cell-right detail-mono">${formatQtyId(r.total_qty)}</td>
-                <td class="cell-right detail-mono">${formatCurrencyId(r.total_nilai)}</td>
+                ${canViewNilai ? `<td class="cell-right detail-mono">${formatCurrencyId(r.total_nilai)}</td>` : ''}
                 <td class="cell-center">
                     <span class="trf-status-pill is-${escapeHtml(r.status_tone || 'green')}">
                         <span class="trf-dot" aria-hidden="true"></span>
@@ -778,6 +790,10 @@ function renderTransferDetailModal(data) {
     // Ringkasan Jurnal
     const jurnalSection = document.getElementById('detailModalJurnalSection');
     const jurnalBody = document.getElementById('detailModalJurnalBody');
+    const jurnalDebetHead = document.getElementById('detailJurnalColDebetHead');
+    const jurnalKreditHead = document.getElementById('detailJurnalColKreditHead');
+    if (jurnalDebetHead) jurnalDebetHead.classList.toggle('is-hidden', !canViewNilai);
+    if (jurnalKreditHead) jurnalKreditHead.classList.toggle('is-hidden', !canViewNilai);
     if (jurnals.length > 0 && jurnalSection && jurnalBody) {
         jurnalSection.classList.remove('is-hidden');
         jurnalBody.innerHTML = jurnals.map(j => `
@@ -785,8 +801,8 @@ function renderTransferDetailModal(data) {
                 <td class="detail-mono"><a href="${escapeHtml(j.show_url)}" class="transfer-doc-link">${escapeHtml(j.jurnal_no)}</a></td>
                 <td>${escapeHtml(j.tgl_jurnal || '-')}</td>
                 <td>${escapeHtml(j.keterangan || '-')}</td>
-                <td class="cell-right detail-mono">${formatCurrencyId(j.total_debet)}</td>
-                <td class="cell-right detail-mono">${formatCurrencyId(j.total_kredit)}</td>
+                ${canViewNilai ? `<td class="cell-right detail-mono">${formatCurrencyId(j.total_debet)}</td>` : ''}
+                ${canViewNilai ? `<td class="cell-right detail-mono">${formatCurrencyId(j.total_kredit)}</td>` : ''}
             </tr>
         `).join('');
     } else if (jurnalSection) {

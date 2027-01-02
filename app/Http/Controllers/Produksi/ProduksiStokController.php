@@ -68,12 +68,23 @@ class ProduksiStokController extends Controller
             $dataForJson = $summaryList;
         }
 
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
+
         if ($request->wantsJson()) {
+            if (!$canViewNilai) {
+                unset($kpiMetrics['total_nilai']);
+            }
+            $this->sanitizeStokJsonPaginator($dataForJson, $canViewHarga, $canViewNilai);
+
             return response()->json([
                 'status'      => 'success',
                 'view'        => $viewType,
                 'kpi_metrics' => $kpiMetrics,
                 'data'        => $dataForJson,
+                'permissions' => [
+                    'can_view_harga' => $canViewHarga,
+                    'can_view_nilai' => $canViewNilai,
+                ],
             ]);
         }
 
@@ -87,7 +98,9 @@ class ProduksiStokController extends Controller
             'gudangId',
             'status',
             'viewType',
-            'kpiMetrics'
+            'kpiMetrics',
+            'canViewHarga',
+            'canViewNilai'
         ));
     }
 
@@ -162,6 +175,7 @@ class ProduksiStokController extends Controller
         }
 
         $hasFilter = !empty($gudangId) || !empty($startDate) || !empty($endDate);
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
 
         if ($request->boolean('ajax_refresh') || $request->ajax()) {
             $html = view('produksi.stok.partials.ledger-table-content', compact(
@@ -169,7 +183,9 @@ class ProduksiStokController extends Controller
                 'selectedBarang',
                 'totalStok',
                 'totalReleased',
-                'totalReturHold'
+                'totalReturHold',
+                'canViewHarga',
+                'canViewNilai'
             ))->render();
 
             return response()->json([
@@ -202,7 +218,9 @@ class ProduksiStokController extends Controller
             'totalStok',
             'totalReleased',
             'totalReturHold',
-            'hasFilter'
+            'hasFilter',
+            'canViewHarga',
+            'canViewNilai'
         ));
     }
 
@@ -226,7 +244,100 @@ class ProduksiStokController extends Controller
             }
         }
 
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
         $data = $this->stokService->getBatchTraceability($batchNo, $barangId, $allowedGudangIds);
+        $data = $this->sanitizeBatchDetailData($data, $canViewHarga, $canViewNilai);
         return response()->json($data);
+    }
+
+    protected function getStokVisibility(): array
+    {
+        $user = auth()->user();
+        return [
+            (bool) ($user && $user->canViewStokHarga()),
+            (bool) ($user && $user->canViewStokNilai()),
+        ];
+    }
+
+    protected function sanitizeStokJsonPaginator($paginator, bool $canViewHarga, bool $canViewNilai): void
+    {
+        if (!$paginator || ($canViewHarga && $canViewNilai)) {
+            return;
+        }
+
+        $collection = method_exists($paginator, 'getCollection') ? $paginator->getCollection() : collect($paginator);
+        $collection->transform(function ($row) use ($canViewHarga, $canViewNilai) {
+            $arr = is_array($row) ? $row : (method_exists($row, 'toArray') ? $row->toArray() : (array) $row);
+            if (!$canViewHarga) {
+                unset($arr['harga_satuan']);
+            }
+            if (!$canViewNilai) {
+                unset($arr['total_sisa_nilai'], $arr['sisa_nilai'], $arr['nilai_persediaan'], $arr['nilai_total'], $arr['nilai']);
+            }
+            if (!empty($arr['stok_batches']) && is_array($arr['stok_batches'])) {
+                foreach ($arr['stok_batches'] as &$b) {
+                    if (!$canViewHarga) {
+                        unset($b['harga_satuan']);
+                    }
+                    if (!$canViewNilai) {
+                        unset($b['sisa_nilai'], $b['nilai']);
+                    }
+                }
+                unset($b);
+            }
+            return $arr;
+        });
+    }
+
+    protected function sanitizeBatchDetailData(array $data, bool $canViewHarga, bool $canViewNilai): array
+    {
+        if (!empty($data['stok']['items']) && is_array($data['stok']['items'])) {
+            foreach ($data['stok']['items'] as &$item) {
+                if (!$canViewHarga) {
+                    unset($item['harga_satuan']);
+                }
+                if (!$canViewNilai) {
+                    unset($item['sisa_nilai']);
+                }
+            }
+            unset($item);
+        }
+
+        if (!empty($data['inbound']['terima_list']) && is_array($data['inbound']['terima_list'])) {
+            foreach ($data['inbound']['terima_list'] as &$terima) {
+                if (!$canViewHarga) {
+                    unset($terima['harga_nominal']);
+                }
+                if (!$canViewNilai) {
+                    unset($terima['subtotal']);
+                }
+            }
+            unset($terima);
+        }
+
+        if (!empty($data['inbound']['produksi']) && is_array($data['inbound']['produksi'])) {
+            if (!$canViewHarga) {
+                unset($data['inbound']['produksi']['hpp_satuan']);
+            }
+        }
+
+        if (!empty($data['outbound']['pemakaian_list']) && is_array($data['outbound']['pemakaian_list'])) {
+            foreach ($data['outbound']['pemakaian_list'] as &$pakai) {
+                if (!$canViewHarga) {
+                    unset($pakai['harga_satuan']);
+                }
+                if (!$canViewNilai) {
+                    unset($pakai['total_harga']);
+                }
+            }
+            unset($pakai);
+        }
+
+        $data['permissions'] = [
+            'can_view_harga' => $canViewHarga,
+            'can_view_nilai' => $canViewNilai,
+        ];
+
+        return $data;
     }
 }

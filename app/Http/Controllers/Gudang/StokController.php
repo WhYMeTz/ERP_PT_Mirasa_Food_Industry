@@ -74,13 +74,25 @@ class StokController extends Controller
         }
 
         if ($request->wantsJson()) {
+            [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
+            if (!$canViewNilai) {
+                unset($kpiMetrics['total_nilai']);
+            }
+            $this->sanitizeStokJsonPaginator($dataForJson, $canViewHarga, $canViewNilai);
+
             return response()->json([
                 'status'      => 'success',
                 'view'        => $viewType,
                 'kpi_metrics' => $kpiMetrics,
                 'data'        => $dataForJson,
+                'permissions' => [
+                    'can_view_harga' => $canViewHarga,
+                    'can_view_nilai' => $canViewNilai,
+                ],
             ]);
         }
+
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
 
         return view('gudang.stok.index', compact(
             'summaryList',
@@ -93,7 +105,9 @@ class StokController extends Controller
             'status',
             'fefoFilter',
             'viewType',
-            'kpiMetrics'
+            'kpiMetrics',
+            'canViewHarga',
+            'canViewNilai'
         ));
     }
 
@@ -146,18 +160,23 @@ class StokController extends Controller
             : 0;
 
         $hasActiveFilter = !empty($startDate) || !empty($endDate) || !empty($gudangId);
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
 
         if ($request->boolean('ajax_refresh') || $request->ajax()) {
             $kpiHtml = view('gudang.stok.partials.ledger-kpi-cards', compact(
                 'selectedBarang',
                 'totalStok',
-                'ledgerList'
+                'ledgerList',
+                'canViewHarga',
+                'canViewNilai'
             ))->render();
 
             $html = view('gudang.stok.partials.ledger-table-content', compact(
                 'ledgerList',
                 'selectedBarang',
-                'gudangId'
+                'gudangId',
+                'canViewHarga',
+                'canViewNilai'
             ))->render();
 
             return response()->json([
@@ -187,7 +206,9 @@ class StokController extends Controller
             'startDate',
             'endDate',
             'totalStok',
-            'hasActiveFilter'
+            'hasActiveFilter',
+            'canViewHarga',
+            'canViewNilai'
         ));
     }
 
@@ -263,18 +284,24 @@ class StokController extends Controller
             || ($filters['jenis_cd'] ?? 'all') !== 'all'
             || ($filters['status'] ?? 'all') !== 'all';
 
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
+
         if ($request->boolean('ajax_refresh') || $request->ajax()) {
             $kpiHtml = view('gudang.stok.partials.rekap-kpi-cards', compact(
                 'totals',
                 'tab',
-                'tanggal'
+                'tanggal',
+                'canViewHarga',
+                'canViewNilai'
             ))->render();
 
             $html = view('gudang.stok.partials.rekap-table-content', compact(
                 'rekapList',
                 'totals',
                 'gudangId',
-                'tanggal'
+                'tanggal',
+                'canViewHarga',
+                'canViewNilai'
             ))->render();
 
             return response()->json([
@@ -297,12 +324,21 @@ class StokController extends Controller
         }
 
         if ($request->wantsJson()) {
+            if (!$canViewNilai) {
+                unset($totals['grand_nilai_persediaan']);
+            }
+            $this->sanitizeStokJsonPaginator($rekapList, $canViewHarga, $canViewNilai);
+
             return response()->json([
-                'status' => 'success',
-                'tab'    => $tab,
-                'tanggal'=> $tanggal,
-                'totals' => $totals,
-                'data'   => $rekapList,
+                'status'      => 'success',
+                'tab'         => $tab,
+                'tanggal'     => $tanggal,
+                'totals'      => $totals,
+                'data'        => $rekapList,
+                'permissions' => [
+                    'can_view_harga' => $canViewHarga,
+                    'can_view_nilai' => $canViewNilai,
+                ],
             ]);
         }
 
@@ -320,7 +356,9 @@ class StokController extends Controller
             'nextDate',
             'isToday',
             'formattedDateIndo',
-            'hasActiveFilter'
+            'hasActiveFilter',
+            'canViewHarga',
+            'canViewNilai'
         ));
     }
 
@@ -360,13 +398,16 @@ class StokController extends Controller
         $selectedGudang = $gudangId ? MstGudang::find($gudangId) : null;
         $gudangNm = $selectedGudang ? $selectedGudang->gudang_nm : 'Semua Gudang';
 
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
+
         $exporter = new \App\Exports\Gudang\RekapStokExport(
             $items,
             $gudangNm,
             $filters['status'],
             $filters['search'],
             $user ? $user->name : 'Staff Gudang',
-            \Carbon\Carbon::now()->format('d/m/Y H:i')
+            \Carbon\Carbon::now()->format('d/m/Y H:i'),
+            $canViewNilai
         );
 
         $tabPrefix = $tab === 'hasil_produksi' ? 'Gudang_Jadi' : 'Bahan_Baku';
@@ -415,6 +456,8 @@ class StokController extends Controller
             $logoBase64 = 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath));
         }
 
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
+
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('gudang.stok.pdf_rekap', [
             'items'          => $items,
             'totals'         => $totals,
@@ -424,6 +467,8 @@ class StokController extends Controller
             'logoBase64'     => $logoBase64,
             'printedBy'      => $user ? ($user->karyawan?->karyawan_nm ?? ($user->name ?? 'Staff Gudang')) : 'Staff Gudang',
             'printedAt'      => \Carbon\Carbon::now()->format('d/m/Y H:i'),
+            'canViewHarga'   => $canViewHarga,
+            'canViewNilai'   => $canViewNilai,
         ])->setPaper('a4', 'landscape');
 
         $tabPrefix = $tab === 'hasil_produksi' ? 'Gudang_Jadi' : 'Bahan_Baku';
@@ -495,6 +540,7 @@ class StokController extends Controller
         )->items();
 
         $user = auth()->user();
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
         $exporter = new \App\Exports\Gudang\StokBatchExport(
             $batches,
             $gudangNm,
@@ -502,7 +548,8 @@ class StokController extends Controller
             $fefoFilter,
             $search,
             $user ? $user->name : 'Staff Gudang',
-            \Carbon\Carbon::now()->format('d/m/Y H:i')
+            \Carbon\Carbon::now()->format('d/m/Y H:i'),
+            $canViewNilai
         );
 
         return $exporter->download('Lacak_Stok_Bahan_' . date('Ymd_His') . '.xlsx');
@@ -536,13 +583,17 @@ class StokController extends Controller
             ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
             : null;
 
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
+
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('gudang.stok.pdf_stok', [
-            'batches'    => $batches,
-            'gudangNm'   => $gudangNm,
-            'filters'    => ['search' => $search, 'status' => $status, 'fefo' => $fefoFilter],
-            'logoBase64' => $logoBase64,
-            'printedBy'  => $user ? ($user->karyawan?->karyawan_nm ?? ($user->name ?? 'Staff Gudang')) : 'Staff Gudang',
-            'printedAt'  => \Carbon\Carbon::now()->format('d/m/Y H:i'),
+            'batches'      => $batches,
+            'gudangNm'     => $gudangNm,
+            'filters'      => ['search' => $search, 'status' => $status, 'fefo' => $fefoFilter],
+            'logoBase64'   => $logoBase64,
+            'printedBy'    => $user ? ($user->karyawan?->karyawan_nm ?? ($user->name ?? 'Staff Gudang')) : 'Staff Gudang',
+            'printedAt'    => \Carbon\Carbon::now()->format('d/m/Y H:i'),
+            'canViewHarga' => $canViewHarga,
+            'canViewNilai' => $canViewNilai,
         ])->setPaper('a4', 'landscape');
 
         return $pdf->stream('Lacak_Stok_Bahan_' . date('Ymd_His') . '.pdf');
@@ -616,6 +667,8 @@ class StokController extends Controller
             ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
             : null;
 
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
+
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('gudang.stok.pdf_ledger', [
             'ledgers'        => $ledgers,
             'selectedBarang' => $selectedBarang,
@@ -626,6 +679,8 @@ class StokController extends Controller
             'logoBase64'     => $logoBase64,
             'printedBy'      => $user ? ($user->karyawan?->karyawan_nm ?? ($user->name ?? 'Staff Gudang')) : 'Staff Gudang',
             'printedAt'      => \Carbon\Carbon::now()->format('d/m/Y H:i'),
+            'canViewHarga'   => $canViewHarga,
+            'canViewNilai'   => $canViewNilai,
         ])->setPaper('a4', 'landscape');
 
         $kode = $selectedBarang?->barang_cd ?? 'ALL';
@@ -675,7 +730,9 @@ class StokController extends Controller
             }
         }
 
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
         $data = $this->stokService->getBatchTraceability($batchNo, $barangId, $allowedGudangIds);
+        $data = $this->sanitizeBatchDetailData($data, $canViewHarga, $canViewNilai);
         return response()->json($data);
     }
 
@@ -699,7 +756,108 @@ class StokController extends Controller
         }
 
         $rekonData = $this->stokService->getRekonsiliasiStokCoa($gudangId, $effectiveAllowedIds);
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
 
-        return view('gudang.stok.rekonsiliasi', compact('rekonData', 'gudangList', 'gudangId'));
+        return view('gudang.stok.rekonsiliasi', compact('rekonData', 'gudangList', 'gudangId', 'canViewHarga', 'canViewNilai'));
+    }
+
+    /**
+     * Ambil flag visibilitas harga satuan dan nilai persediaan untuk user aktif.
+     */
+    protected function getStokVisibility(): array
+    {
+        $user = auth()->user();
+        return [
+            (bool) ($user && $user->canViewStokHarga()),
+            (bool) ($user && $user->canViewStokNilai()),
+        ];
+    }
+
+    /**
+     * Hapus field harga/nilai pada paginator JSON jika user tidak berhak melihatnya.
+     */
+    protected function sanitizeStokJsonPaginator($paginator, bool $canViewHarga, bool $canViewNilai): void
+    {
+        if (!$paginator || ($canViewHarga && $canViewNilai)) {
+            return;
+        }
+
+        $collection = method_exists($paginator, 'getCollection') ? $paginator->getCollection() : collect($paginator);
+        $collection->transform(function ($row) use ($canViewHarga, $canViewNilai) {
+            $arr = is_array($row) ? $row : (method_exists($row, 'toArray') ? $row->toArray() : (array) $row);
+            if (!$canViewHarga) {
+                unset($arr['harga_satuan']);
+            }
+            if (!$canViewNilai) {
+                unset($arr['total_sisa_nilai'], $arr['sisa_nilai'], $arr['nilai_persediaan'], $arr['nilai_total'], $arr['nilai']);
+            }
+            if (!empty($arr['stok_batches']) && is_array($arr['stok_batches'])) {
+                foreach ($arr['stok_batches'] as &$b) {
+                    if (!$canViewHarga) {
+                        unset($b['harga_satuan']);
+                    }
+                    if (!$canViewNilai) {
+                        unset($b['sisa_nilai'], $b['nilai']);
+                    }
+                }
+                unset($b);
+            }
+            return $arr;
+        });
+    }
+
+    /**
+     * Hapus field harga/nilai pada payload JSON batchDetail dan sertakan flag permissions.
+     */
+    protected function sanitizeBatchDetailData(array $data, bool $canViewHarga, bool $canViewNilai): array
+    {
+        if (!empty($data['stok']['items']) && is_array($data['stok']['items'])) {
+            foreach ($data['stok']['items'] as &$item) {
+                if (!$canViewHarga) {
+                    unset($item['harga_satuan']);
+                }
+                if (!$canViewNilai) {
+                    unset($item['sisa_nilai']);
+                }
+            }
+            unset($item);
+        }
+
+        if (!empty($data['inbound']['terima_list']) && is_array($data['inbound']['terima_list'])) {
+            foreach ($data['inbound']['terima_list'] as &$terima) {
+                if (!$canViewHarga) {
+                    unset($terima['harga_nominal']);
+                }
+                if (!$canViewNilai) {
+                    unset($terima['subtotal']);
+                }
+            }
+            unset($terima);
+        }
+
+        if (!empty($data['inbound']['produksi']) && is_array($data['inbound']['produksi'])) {
+            if (!$canViewHarga) {
+                unset($data['inbound']['produksi']['hpp_satuan']);
+            }
+        }
+
+        if (!empty($data['outbound']['pemakaian_list']) && is_array($data['outbound']['pemakaian_list'])) {
+            foreach ($data['outbound']['pemakaian_list'] as &$pakai) {
+                if (!$canViewHarga) {
+                    unset($pakai['harga_satuan']);
+                }
+                if (!$canViewNilai) {
+                    unset($pakai['total_harga']);
+                }
+            }
+            unset($pakai);
+        }
+
+        $data['permissions'] = [
+            'can_view_harga' => $canViewHarga,
+            'can_view_nilai' => $canViewNilai,
+        ];
+
+        return $data;
     }
 }

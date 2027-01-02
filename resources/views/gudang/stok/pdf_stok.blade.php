@@ -117,7 +117,9 @@
                 <th class="text-center">Status Batch</th>
                 <th class="text-right">Sisa Qty</th>
                 <th class="text-center">Satuan</th>
-                <th class="text-right">Nilai (Rp)</th>
+                @if($canViewNilai ?? false)
+                    <th class="text-right">Nilai (Rp)</th>
+                @endif
             </tr>
         </thead>
         <tbody>
@@ -145,18 +147,22 @@
                     <td class="text-center"><span class="badge {{ $badgeClass }}">{{ $stBatch }}</span></td>
                     <td class="text-right">{{ number_format($sisa, 2, ',', '.') }}</td>
                     <td class="text-center">{{ $b->barang?->satuanDasar?->satuan_cd ?? 'KG' }}</td>
-                    <td class="text-right">{{ number_format($nilai, 0, ',', '.') }}</td>
+                    @if($canViewNilai ?? false)
+                        <td class="text-right">{{ number_format($nilai, 0, ',', '.') }}</td>
+                    @endif
                 </tr>
             @empty
                 <tr>
-                    <td colspan="11" class="text-center" style="padding: 12px; color: #64748b;">Tidak ada data stok batch yang sesuai dengan filter.</td>
+                    <td colspan="{{ ($canViewNilai ?? false) ? 11 : 10 }}" class="text-center" style="padding: 12px; color: #64748b;">Tidak ada data stok batch yang sesuai dengan filter.</td>
                 </tr>
             @endforelse
             <tr class="total-row">
                 <td colspan="8" class="text-right">TOTAL KESELURUHAN ({{ count($batches) }} Batch)</td>
                 <td class="text-right">{{ number_format($totalQty, 2, ',', '.') }}</td>
                 <td></td>
-                <td class="text-right">Rp {{ number_format($totalNilai, 0, ',', '.') }}</td>
+                @if($canViewNilai ?? false)
+                    <td class="text-right">Rp {{ number_format($totalNilai, 0, ',', '.') }}</td>
+                @endif
             </tr>
         </tbody>
     </table>

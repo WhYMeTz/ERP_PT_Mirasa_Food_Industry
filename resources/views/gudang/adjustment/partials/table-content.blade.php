@@ -10,7 +10,9 @@
                     <th class="adj-th-right">Stok Sistem</th>
                     <th class="adj-th-right">Stok Fisik</th>
                     <th class="adj-th-right">Selisih Qty</th>
-                    <th class="adj-th-right">Nilai Selisih</th>
+                    @if($canViewNilai ?? false)
+                        <th class="adj-th-right">Nilai Selisih</th>
+                    @endif
                     <th>Catatan</th>
                     <th class="adj-th-center adj-col-aksi">Aksi</th>
                 </tr>
@@ -68,36 +70,44 @@
                         </td>
                         <td class="adj-td-right">
                             <div class="adj-num-main">{{ number_format($stokSistem, 2, ',', '.') }} <span class="adj-num-unit">{{ $satuan }}</span></div>
-                            <div class="adj-num-sub">Rp {{ number_format($totalSistemNilai, 0, ',', '.') }}</div>
+                            @if($canViewNilai ?? false)
+                                <div class="adj-num-sub">Rp {{ number_format($totalSistemNilai, 0, ',', '.') }}</div>
+                            @endif
                         </td>
                         <td class="adj-td-right">
                             <div class="adj-num-main">{{ number_format($stokFisik, 2, ',', '.') }} <span class="adj-num-unit">{{ $satuan }}</span></div>
-                            <div class="adj-num-sub">Rp {{ number_format($totalFisikNilai, 0, ',', '.') }}</div>
+                            @if($canViewNilai ?? false)
+                                <div class="adj-num-sub">Rp {{ number_format($totalFisikNilai, 0, ',', '.') }}</div>
+                            @endif
                         </td>
                         <td class="adj-td-right">
                             <div class="adj-selisih-qty {{ $selisihQty < 0 ? 'is-deficit' : ($selisihQty > 0 ? 'is-surplus' : 'is-match') }}">
                                 {{ $selisihQty > 0 ? '+' : '' }}{{ number_format($selisihQty, 2, ',', '.') }} {{ $satuan }}
                             </div>
-                            <div class="adj-num-sub">
-                                @if($hargaSatuan > 0)
-                                    @Rp {{ number_format($hargaSatuan, 0, ',', '.') }}
-                                @else
-                                    -
-                                @endif
-                            </div>
-                        </td>
-                        <td class="adj-td-right">
-                            <div class="adj-nilai-diff {{ $selisihNilai < 0 ? 'is-deficit' : ($selisihNilai > 0 ? 'is-surplus' : 'is-match') }}">
-                                {{ $selisihNilai < 0 ? '-' : ($selisihNilai > 0 ? '+' : '') }}Rp {{ number_format(abs($selisihNilai), 0, ',', '.') }}
-                            </div>
-                            @if($selisihNilai < 0)
-                                <span class="adj-pill-dot is-deficit"><span class="dot"></span><span>DEFISIT</span></span>
-                            @elseif($selisihNilai > 0)
-                                <span class="adj-pill-dot is-surplus"><span class="dot"></span><span>SURPLUS</span></span>
-                            @else
-                                <span class="adj-pill-dot is-match"><span class="dot"></span><span>IMBANG</span></span>
+                            @if($canViewHarga ?? false)
+                                <div class="adj-num-sub">
+                                    @if($hargaSatuan > 0)
+                                        @Rp {{ number_format($hargaSatuan, 0, ',', '.') }}
+                                    @else
+                                        -
+                                    @endif
+                                </div>
                             @endif
                         </td>
+                        @if($canViewNilai ?? false)
+                            <td class="adj-td-right">
+                                <div class="adj-nilai-diff {{ $selisihNilai < 0 ? 'is-deficit' : ($selisihNilai > 0 ? 'is-surplus' : 'is-match') }}">
+                                    {{ $selisihNilai < 0 ? '-' : ($selisihNilai > 0 ? '+' : '') }}Rp {{ number_format(abs($selisihNilai), 0, ',', '.') }}
+                                </div>
+                                @if($selisihNilai < 0)
+                                    <span class="adj-pill-dot is-deficit"><span class="dot"></span><span>DEFISIT</span></span>
+                                @elseif($selisihNilai > 0)
+                                    <span class="adj-pill-dot is-surplus"><span class="dot"></span><span>SURPLUS</span></span>
+                                @else
+                                    <span class="adj-pill-dot is-match"><span class="dot"></span><span>IMBANG</span></span>
+                                @endif
+                            </td>
+                        @endif
                         <td>
                             @if($row->alasan_txt || ($hdr && $hdr->catatan_txt))
                                 <span class="adj-catatan-text">{{ $row->alasan_txt ?: $hdr->catatan_txt }}</span>
@@ -153,7 +163,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="10" class="adj-empty-cell">
+                        <td colspan="{{ ($canViewNilai ?? false) ? 10 : 9 }}" class="adj-empty-cell">
                             Belum ada riwayat penyesuaian stok. Klik tombol <strong>+ Catat Stok Opname</strong> untuk membuat dokumen baru.
                         </td>
                     </tr>
@@ -172,7 +182,9 @@
                     <th>Gudang Simpan</th>
                     <th class="adj-th-center">Item</th>
                     <th class="adj-th-right">Net Qty</th>
-                    <th class="adj-th-right">Net Nilai</th>
+                    @if($canViewNilai ?? false)
+                        <th class="adj-th-right">Net Nilai</th>
+                    @endif
                     <th class="adj-th-center">Status</th>
                     <th>Catatan Berita Acara</th>
                     <th class="adj-th-center adj-col-aksi">Aksi</th>
@@ -207,11 +219,13 @@
                                 {{ $netQty > 0 ? '+' : '' }}{{ number_format($netQty, 2, ',', '.') }}
                             </span>
                         </td>
-                        <td class="adj-td-right">
-                            <span class="adj-nilai-diff {{ $netNilai < 0 ? 'is-deficit' : ($netNilai > 0 ? 'is-surplus' : 'is-match') }}">
-                                {{ $netNilai < 0 ? '-' : ($netNilai > 0 ? '+' : '') }}Rp {{ number_format(abs($netNilai), 0, ',', '.') }}
-                            </span>
-                        </td>
+                        @if($canViewNilai ?? false)
+                            <td class="adj-td-right">
+                                <span class="adj-nilai-diff {{ $netNilai < 0 ? 'is-deficit' : ($netNilai > 0 ? 'is-surplus' : 'is-match') }}">
+                                    {{ $netNilai < 0 ? '-' : ($netNilai > 0 ? '+' : '') }}Rp {{ number_format(abs($netNilai), 0, ',', '.') }}
+                                </span>
+                            </td>
+                        @endif
                         <td class="adj-td-center">
                             @if($hdr->status_cd === 'VOID')
                                 <span class="adj-pill-dot is-void"><span class="dot"></span><span>VOID</span></span>
@@ -276,7 +290,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="10" class="adj-empty-cell">
+                        <td colspan="{{ ($canViewNilai ?? false) ? 10 : 9 }}" class="adj-empty-cell">
                             Belum ada riwayat berita acara penyesuaian stok. Klik tombol <strong>+ Catat Stok Opname</strong> untuk membuat dokumen baru.
                         </td>
                     </tr>

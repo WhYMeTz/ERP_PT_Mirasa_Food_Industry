@@ -38,6 +38,7 @@
 
     {{-- 2. 4 KPI CARDS --}}
     <div class="stok-metrics-grid">
+        @if($canViewNilai ?? false)
         <div class="stok-metric-card">
             <div class="stok-metric-top">
                 <span class="stok-metric-label">Total Nilai Stok Hasil Produksi</span>
@@ -54,6 +55,7 @@
                 Total estimasi nilai nominal WIP &amp; barang jadi
             </div>
         </div>
+        @endif
 
         <div class="stok-metric-card">
             <div class="stok-metric-top">
@@ -201,10 +203,10 @@
                             'min_stok'           => $minStok,
                             'qty_awal'           => (float) $item->total_qty_awal,
                             'qty_keluar'         => max(0, (float) $item->total_qty_awal - $sisaQty),
-                            'nilai_total'        => (float) $item->total_sisa_nilai,
+                            'nilai_total'        => ($canViewNilai ?? false) ? (float) $item->total_sisa_nilai : null,
                             'active_batch_count' => (int) $item->active_batch_count,
                             'status'             => $statusCat,
-                            'batches'            => $item->stokBatches->map(function($b) use ($item) {
+                            'batches'            => $item->stokBatches->map(function($b) use ($item, $canViewHarga, $canViewNilai) {
                                 $resolvedGrade = $b->grade_cd ?: $item->getDefaultGrade();
                                 $gradeBadge = \App\Models\MasterData\MstBarang::resolveGradeBadge($resolvedGrade);
                                 return [
@@ -216,8 +218,8 @@
                                     'gudang_nm'    => $b->gudang?->gudang_nm ?? '-',
                                     'sisa_qty'     => (float) $b->sisa_qty,
                                     'qty_awal'     => (float) $b->qty_awal,
-                                    'harga_satuan' => (float) $b->harga_satuan,
-                                    'nilai'        => (float) $b->sisa_qty * (float) $b->harga_satuan,
+                                    'harga_satuan' => ($canViewHarga ?? false) ? (float) $b->harga_satuan : null,
+                                    'nilai'        => ($canViewNilai ?? false) ? ((float) $b->sisa_qty * (float) $b->harga_satuan) : null,
                                     'expired_tgl'  => $b->expired_tgl ? \Carbon\Carbon::parse($b->expired_tgl)->format('d/m/Y') : '-',
                                     'tgl_terima'   => $b->created_at ? $b->created_at->format('d/m/Y') : '-',
                                     'is_habis'     => (float) $b->sisa_qty <= 0,
@@ -314,10 +316,12 @@
                         <div id="dtlAwalKeluar" class="stok-mini-stat-value-sm">-</div>
                     </div>
 
+                    @if($canViewNilai ?? false)
                     <div class="stok-mini-stat-card">
                         <div class="stok-mini-stat-label">Nilai Stok Standar</div>
                         <div id="dtlNilaiTotal" class="stok-mini-stat-value">-</div>
                     </div>
+                    @endif
                 </div>
 
                 {{-- Tabel Batch Output --}}
@@ -341,7 +345,9 @@
                                     <th style="text-align: left;">Lokasi</th>
                                     <th style="text-align: left;">Tgl &amp; Exp</th>
                                     <th style="text-align: right;">Sisa Fisik</th>
-                                    <th style="text-align: right;">Nilai &amp; HPP</th>
+                                    @if(($canViewNilai ?? false) || ($canViewHarga ?? false))
+                                        <th style="text-align: right;">Nilai &amp; HPP</th>
+                                    @endif
                                     <th style="text-align: center;">Status</th>
                                 </tr>
                             </thead>
@@ -425,7 +431,9 @@
                         <th style="text-align: right;">Total Output</th>
                         <th style="text-align: right;">Terjual / Keluar</th>
                         <th style="text-align: right;">Sisa On-Hand</th>
-                        <th style="text-align: right;">Total Nilai</th>
+                        @if($canViewNilai ?? false)
+                            <th style="text-align: right;">Total Nilai</th>
+                        @endif
                         <th style="text-align: center;">Status</th>
                         <th style="text-align: center;">Batch</th>
                         <th style="text-align: right;">Aksi</th>
@@ -463,7 +471,9 @@
                             <td class="stok-nowrap" style="text-align: right; font-weight: 700; color: {{ $isHabis ? '#94a3b8' : ($isMenipis ? '#b45309' : '#0f172a') }};">
                                 {{ number_format($sisaQty, 2, ',', '.') }}
                             </td>
-                            <td class="stok-nowrap" style="text-align: right; font-weight: 700; color: #0f172a;">Rp {{ number_format((float) $item->total_sisa_nilai, 0, ',', '.') }}</td>
+                            @if($canViewNilai ?? false)
+                                <td class="stok-nowrap" style="text-align: right; font-weight: 700; color: #0f172a;">Rp {{ number_format((float) $item->total_sisa_nilai, 0, ',', '.') }}</td>
+                            @endif
                             <td class="stok-nowrap" style="text-align: center;">
                                 @if ($isHabis)
                                     <span class="stok-pill-badge stok-pill-habis"><span class="dot"></span><span>Habis</span></span>
@@ -487,7 +497,7 @@
 
                         {{-- Drawer Sub-tabel Batch --}}
                         <tr id="drawer-batch-{{ $item->barang_id }}" class="stok-drawer-row">
-                            <td colspan="12" style="padding: 0.75rem 1.25rem;">
+                            <td colspan="{{ ($canViewNilai ?? false) ? 12 : 11 }}" style="padding: 0.75rem 1.25rem;">
                                 <div class="stok-drawer-box">
                                     <table class="stok-drawer-table">
                                         <thead>
@@ -497,8 +507,12 @@
                                                 <th style="text-align: left;">Lokasi Penyimpanan</th>
                                                 <th style="text-align: left;">Tgl Dihasilkan</th>
                                                 <th style="text-align: right;">Sisa Qty</th>
-                                                <th style="text-align: right;">Harga Satuan</th>
-                                                <th style="text-align: right;">Total Nilai</th>
+                                                @if($canViewHarga ?? false)
+                                                    <th style="text-align: right;">Harga Satuan</th>
+                                                @endif
+                                                @if($canViewNilai ?? false)
+                                                    <th style="text-align: right;">Total Nilai</th>
+                                                @endif
                                                 <th style="text-align: center;">Status</th>
                                             </tr>
                                         </thead>
@@ -519,8 +533,12 @@
                                                     <td class="stok-nowrap" style="text-align: right; font-weight: 700; color: {{ (float)$b->sisa_qty <= 0 ? '#94a3b8' : '#0f172a' }};">
                                                         {{ number_format((float)$b->sisa_qty, 2, ',', '.') }}
                                                     </td>
-                                                    <td class="stok-nowrap" style="text-align: right;">Rp {{ number_format((float)$b->harga_satuan, 0, ',', '.') }}</td>
-                                                    <td class="stok-nowrap" style="text-align: right; font-weight: 700;">Rp {{ number_format((float)$b->sisa_qty * (float)$b->harga_satuan, 0, ',', '.') }}</td>
+                                                    @if($canViewHarga ?? false)
+                                                        <td class="stok-nowrap" style="text-align: right;">Rp {{ number_format((float)$b->harga_satuan, 0, ',', '.') }}</td>
+                                                    @endif
+                                                    @if($canViewNilai ?? false)
+                                                        <td class="stok-nowrap" style="text-align: right; font-weight: 700;">Rp {{ number_format((float)$b->sisa_qty * (float)$b->harga_satuan, 0, ',', '.') }}</td>
+                                                    @endif
                                                     <td class="stok-nowrap" style="text-align: center;">
                                                         @if ((float)$b->sisa_qty <= 0)
                                                             <span class="stok-pill-badge stok-pill-habis"><span class="dot"></span><span>Habis</span></span>
@@ -530,7 +548,7 @@
                                                     </td>
                                                 </tr>
                                             @empty
-                                                <tr><td colspan="8" style="text-align: center; padding: 1rem; color: #94a3b8;">Belum ada riwayat batch untuk barang ini.</td></tr>
+                                                <tr><td colspan="{{ 6 + (($canViewHarga ?? false) ? 1 : 0) + (($canViewNilai ?? false) ? 1 : 0) }}" style="text-align: center; padding: 1rem; color: #94a3b8;">Belum ada riwayat batch untuk barang ini.</td></tr>
                                             @endforelse
                                         </tbody>
                                     </table>
@@ -538,7 +556,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="12" style="text-align: center; padding: 2.5rem; color: #64748b;">Tidak ada data produk hasil produksi ditemukan.</td></tr>
+                        <tr><td colspan="{{ ($canViewNilai ?? false) ? 12 : 11 }}" style="text-align: center; padding: 2.5rem; color: #64748b;">Tidak ada data produk hasil produksi ditemukan.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -605,10 +623,14 @@
                         <th style="text-align: left;">Kode Barang</th>
                         <th style="text-align: left;">Nama Produk &amp; Lokasi</th>
                         <th style="text-align: right;">Qty Output</th>
-                        <th style="text-align: right;">HPP Standar</th>
+                        @if($canViewHarga ?? false)
+                            <th style="text-align: right;">HPP Standar</th>
+                        @endif
                         <th style="text-align: right;">Qty Terjual/Keluar</th>
                         <th style="text-align: right;">Sisa On-Hand</th>
-                        <th style="text-align: right;">Total Nilai</th>
+                        @if($canViewNilai ?? false)
+                            <th style="text-align: right;">Total Nilai</th>
+                        @endif
                         <th style="text-align: center;">Status</th>
                         <th style="text-align: center;">Aksi</th>
                     </tr>
@@ -637,14 +659,18 @@
                                 </div>
                             </td>
                             <td class="stok-nowrap" style="text-align: right;">{{ number_format($qtyAwal, 2, ',', '.') }}</td>
-                            <td class="stok-nowrap" style="text-align: right;">Rp {{ number_format((float)$b->harga_satuan, 0, ',', '.') }}</td>
+                            @if($canViewHarga ?? false)
+                                <td class="stok-nowrap" style="text-align: right;">Rp {{ number_format((float)$b->harga_satuan, 0, ',', '.') }}</td>
+                            @endif
                             <td class="stok-nowrap" style="text-align: right; color: #dc2626;">{{ number_format($qtyKeluar, 2, ',', '.') }}</td>
                             <td class="stok-nowrap" style="text-align: right; font-weight: 700; color: {{ $isHabis ? '#94a3b8' : '#0f172a' }};">
                                 {{ number_format((float)$b->sisa_qty, 2, ',', '.') }}
                             </td>
-                            <td class="stok-nowrap" style="text-align: right; font-weight: 700; color: #0f172a;">
-                                Rp {{ number_format((float)$b->sisa_qty * (float)$b->harga_satuan, 0, ',', '.') }}
-                            </td>
+                            @if($canViewNilai ?? false)
+                                <td class="stok-nowrap" style="text-align: right; font-weight: 700; color: #0f172a;">
+                                    Rp {{ number_format((float)$b->sisa_qty * (float)$b->harga_satuan, 0, ',', '.') }}
+                                </td>
+                            @endif
                             <td class="stok-nowrap" style="text-align: center;">
                                 @if ($isHabis)
                                     <span class="stok-pill-badge stok-pill-habis"><span class="dot"></span><span>Habis</span></span>
@@ -675,7 +701,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="10" style="text-align: center; padding: 2.5rem; color: #64748b;">Tidak ada data batch hasil produksi ditemukan.</td></tr>
+                        <tr><td colspan="{{ 8 + (($canViewHarga ?? false) ? 1 : 0) + (($canViewNilai ?? false) ? 1 : 0) }}" style="text-align: center; padding: 2.5rem; color: #64748b;">Tidak ada data batch hasil produksi ditemukan.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -697,7 +723,9 @@
     <script>
         window.produksiStokConfig = {
             ledgerUrl: "{{ route('produksi.stok.ledger') }}",
-            firstItem: @json($firstItemJson ?? null)
+            firstItem: @json($firstItemJson ?? null),
+            canViewHarga: @json($canViewHarga ?? false),
+            canViewNilai: @json($canViewNilai ?? false)
         };
     </script>
     <script src="{{ asset('js/gudang/stok/batch-detail-modal.js') }}?v={{ file_exists(public_path('js/gudang/stok/batch-detail-modal.js')) ? filemtime(public_path('js/gudang/stok/batch-detail-modal.js')) : time() }}"></script>

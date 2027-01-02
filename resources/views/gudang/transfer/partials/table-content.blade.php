@@ -56,7 +56,139 @@
                         <div class="transfer-subtext">{{ $row->details->count() }} Baris</div>
                     </td>
                     <td class="cell-center">
-                        @include('gudang.transfer.partials.status-badge', ['row' => $row])
+                        @php
+                            $isVoid = $row->isVoid() || $row->status_st === 'VOID';
+                            $isInTransit = $row->isInTransit() || $row->status_st === 'IN_TRANSIT';
+                            $isCompletedOrPosted = in_array($row->status_st, ['COMPLETED', 'POSTED'], true) || (!$isVoid && !$isInTransit);
+                            $fmtTrfQty = static fn (float $val): string => rtrim(rtrim(number_format($val, 2, ',', '.'), '0'), ',');
+                            $totalTransferQty = (float) $row->total_qty;
+                            $qtyFmt = $fmtTrfQty($totalTransferQty);
+                        @endphp
+
+                        @if($isVoid)
+                            <div class="trf-status-stack">
+                                <span class="trf-status-pill is-red">
+                                    <span class="trf-dot" aria-hidden="true"></span>
+                                    <span>Dibatalkan</span>
+                                </span>
+                            </div>
+                        @elseif($row->tipe_transfer === 'PINJAMAN')
+                            @php
+                                $loanSt = $row->loan_status_st;
+                                $totalKembaliQty = (float) $row->details->sum(fn ($d) => (float) ($d->qty_dikembalikan ?? 0));
+                                $kembaliFmt = $fmtTrfQty($totalKembaliQty);
+                                $kembaliPct = $totalTransferQty > 0 ? round(($totalKembaliQty / $totalTransferQty) * 100) : 0;
+
+                                $step2State = $isInTransit ? 'active' : 'done';
+                                $step3State = in_array($loanSt, ['DIKEMBALIKAN_SEBAGIAN', 'DIKEMBALIKAN_LUNAS'], true) ? 'done' : 'pending';
+                                $step4State = $loanSt === 'DIKEMBALIKAN_LUNAS' ? 'done' : 'pending';
+
+                                $transferSteps = [
+                                    [
+                                        'label' => 'Dikirim',
+                                        'short_label' => 'Kirim',
+                                        'icon' => 'truck',
+                                        'state' => 'done',
+                                        'tooltip' => 'Dikirim: Dokumen pinjaman dibuat & dikirim',
+                                    ],
+                                    [
+                                        'label' => 'Diterima Peminjam',
+                                        'short_label' => 'Terima',
+                                        'icon' => 'box',
+                                        'state' => $step2State,
+                                        'tooltip' => $step2State === 'done' ? 'Diterima Peminjam: Barang sudah diterima peminjam' : 'Diterima Peminjam: Menunggu konfirmasi terima',
+                                    ],
+                                    [
+                                        'label' => 'Kembali Sebagian',
+                                        'short_label' => 'Cicil',
+                                        'icon' => 'undo',
+                                        'state' => $step3State,
+                                        'tooltip' => $step3State === 'done' ? 'Kembali Sebagian: Sudah ada pengembalian barang' : 'Kembali Sebagian: Belum ada pengembalian',
+                                    ],
+                                    [
+                                        'label' => 'Kembali Lunas',
+                                        'short_label' => 'Lunas',
+                                        'icon' => 'check',
+                                        'state' => $step4State,
+                                        'tooltip' => $step4State === 'done' ? 'Kembali Lunas: Seluruh pinjaman telah dikembalikan' : 'Kembali Lunas: Menunggu pelunasan pinjaman',
+                                    ],
+                                ];
+
+                                $transferSubtext = $isInTransit
+                                    ? 'Dalam Perjalanan • ' . $qtyFmt . ' Qty'
+                                    : match ($loanSt) {
+                                        'DIPINJAMKAN' => 'Dipinjamkan • ' . $kembaliFmt . ' / ' . $qtyFmt . ' kembali',
+                                        'DIKEMBALIKAN_SEBAGIAN' => 'Kembali Sebagian • ' . $kembaliFmt . ' / ' . $qtyFmt . ' (' . $kembaliPct . '%)',
+                                        'DIKEMBALIKAN_LUNAS' => 'Kembali Lunas • ' . $kembaliFmt . ' / ' . $qtyFmt,
+                                        default => 'Diterima • ' . $qtyFmt . ' Qty',
+                                    };
+                            @endphp
+                            <x-row-stepper :steps="$transferSteps" :subtext="$transferSubtext" align="center" />
+                        @elseif($row->tipe_transfer === 'PENGEMBALIAN')
+                            @php
+                                $step2State = $isInTransit ? 'active' : 'done';
+                                $step3State = $isCompletedOrPosted ? 'done' : 'pending';
+
+                                $transferSteps = [
+                                    [
+                                        'label' => 'Dikirim Balik',
+                                        'short_label' => 'Balik',
+                                        'icon' => 'undo',
+                                        'state' => 'done',
+                                        'tooltip' => 'Dikirim Balik: Barang pengembalian dikirim',
+                                    ],
+                                    [
+                                        'label' => 'Dalam Perjalanan',
+                                        'short_label' => 'Jalan',
+                                        'icon' => 'truck',
+                                        'state' => $step2State,
+                                        'tooltip' => $isInTransit ? 'Dalam Perjalanan: Menunggu diterima pemilik' : 'Dalam Perjalanan: Pengiriman tiba',
+                                    ],
+                                    [
+                                        'label' => 'Diterima Pemilik',
+                                        'short_label' => 'Terima',
+                                        'icon' => 'check',
+                                        'state' => $step3State,
+                                        'tooltip' => $step3State === 'done' ? 'Diterima Pemilik: Pengembalian selesai' : 'Diterima Pemilik: Menunggu konfirmasi terima',
+                                    ],
+                                ];
+
+                                $transferSubtext = $isInTransit ? 'Dalam Perjalanan • ' . $qtyFmt . ' Qty' : 'Diterima • ' . $qtyFmt . ' Qty';
+                            @endphp
+                            <x-row-stepper :steps="$transferSteps" :subtext="$transferSubtext" align="center" />
+                        @else
+                            @php
+                                $step2State = $isInTransit ? 'active' : 'done';
+                                $step3State = $isCompletedOrPosted ? 'done' : 'pending';
+
+                                $transferSteps = [
+                                    [
+                                        'label' => 'Dibuat / Dikirim',
+                                        'short_label' => 'Kirim',
+                                        'icon' => 'clipboard',
+                                        'state' => 'done',
+                                        'tooltip' => 'Dibuat / Dikirim: Transfer dibuat & dikirim dari gudang asal',
+                                    ],
+                                    [
+                                        'label' => 'Dalam Perjalanan',
+                                        'short_label' => 'Jalan',
+                                        'icon' => 'truck',
+                                        'state' => $step2State,
+                                        'tooltip' => $isInTransit ? 'Dalam Perjalanan: Menunggu konfirmasi gudang tujuan' : 'Dalam Perjalanan: Pengiriman tiba',
+                                    ],
+                                    [
+                                        'label' => 'Diterima Gudang Tujuan',
+                                        'short_label' => 'Terima',
+                                        'icon' => 'check',
+                                        'state' => $step3State,
+                                        'tooltip' => $step3State === 'done' ? 'Diterima Gudang Tujuan: Stok telah diterima' : 'Diterima Gudang Tujuan: Menunggu penerimaan',
+                                    ],
+                                ];
+
+                                $transferSubtext = $isInTransit ? 'Dalam Perjalanan • ' . $qtyFmt . ' Qty' : 'Diterima • ' . $qtyFmt . ' Qty';
+                            @endphp
+                            <x-row-stepper :steps="$transferSteps" :subtext="$transferSubtext" align="center" />
+                        @endif
                     </td>
                     <td class="cell-center">
                         <button type="button" class="btn-action-trigger" onclick="toggleSmartActionDropdown(this, event, '{{ $menuId }}')">

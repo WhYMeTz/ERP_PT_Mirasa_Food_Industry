@@ -11,8 +11,12 @@
                 <th>Keterangan</th>
                 <th class="rekap-col-right">Stok Akhir</th>
                 <th class="rekap-col-center">Satuan</th>
-                <th class="rekap-col-right">Harga Pokok</th>
-                <th class="rekap-col-right">Total Nilai</th>
+                @if($canViewHarga ?? false)
+                    <th class="rekap-col-right">Harga Pokok</th>
+                @endif
+                @if($canViewNilai ?? false)
+                    <th class="rekap-col-right">Total Nilai</th>
+                @endif
                 <th class="rekap-col-center">Status</th>
                 <th class="rekap-col-center">Aksi</th>
             </tr>
@@ -98,12 +102,16 @@
                     <td class="rekap-col-center rekap-satuan-cell">
                         {{ $satuan }}
                     </td>
-                    <td class="rekap-col-right rekap-money-muted">
-                        Rp {{ number_format($harga, 0, ',', '.') }}
-                    </td>
-                    <td class="rekap-col-right rekap-money-strong">
-                        Rp {{ number_format($nilai, 0, ',', '.') }}
-                    </td>
+                    @if($canViewHarga ?? false)
+                        <td class="rekap-col-right rekap-money-muted">
+                            Rp {{ number_format($harga, 0, ',', '.') }}
+                        </td>
+                    @endif
+                    @if($canViewNilai ?? false)
+                        <td class="rekap-col-right rekap-money-strong">
+                            Rp {{ number_format($nilai, 0, ',', '.') }}
+                        </td>
+                    @endif
                     <td class="rekap-col-center">
                         @if($akhir <= 0)
                             <span class="rekap-pill-badge rekap-badge-habis">
@@ -149,7 +157,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="13" class="rekap-empty-cell">
+                    <td colspan="{{ 11 + (($canViewHarga ?? false) ? 1 : 0) + (($canViewNilai ?? false) ? 1 : 0) }}" class="rekap-empty-cell">
                         <div class="rekap-empty-title">Tidak Ada Data Rekap Stok</div>
                         <div class="rekap-empty-desc">Tidak ditemukan komoditas pada tanggal {{ $tanggal }} untuk kriteria yang dipilih.</div>
                     </td>
@@ -162,8 +170,10 @@
                     <td colspan="4" class="rekap-col-right">Total Keseluruhan ({{ $totals['total_sku'] }} SKU):</td>
                     <td class="rekap-col-right rekap-qty-in">+{{ number_format($totals['grand_masuk'], 1, ',', '.') }}</td>
                     <td class="rekap-col-right rekap-qty-out">-{{ number_format($totals['grand_keluar'], 1, ',', '.') }}</td>
-                    <td colspan="4"></td>
-                    <td class="rekap-col-right rekap-money-strong">Rp {{ number_format($totals['grand_nilai_persediaan'], 0, ',', '.') }}</td>
+                    <td colspan="{{ 3 + (($canViewHarga ?? false) ? 1 : 0) }}"></td>
+                    @if($canViewNilai ?? false)
+                        <td class="rekap-col-right rekap-money-strong">Rp {{ number_format($totals['grand_nilai_persediaan'], 0, ',', '.') }}</td>
+                    @endif
                     <td colspan="2"></td>
                 </tr>
             </tfoot>

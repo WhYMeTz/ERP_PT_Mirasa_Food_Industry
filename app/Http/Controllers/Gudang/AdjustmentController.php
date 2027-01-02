@@ -56,6 +56,7 @@ class AdjustmentController extends Controller
         }
 
         $metrics = $this->adjustmentService->getMetrics($filters);
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
 
         $hasActiveFilter = trim((string) ($filters['search'] ?? '')) !== ''
             || !empty($filters['barang_nm'])
@@ -67,16 +68,20 @@ class AdjustmentController extends Controller
             || !empty($filters['tipe_selisih']);
 
         if ($isAjaxRefresh) {
-            $html = view('gudang.adjustment.partials.table-content', compact('dataList', 'viewType'))->render();
+            $html = view('gudang.adjustment.partials.table-content', compact('dataList', 'viewType', 'canViewHarga', 'canViewNilai'))->render();
 
             return response()->json([
-                'html'       => $html,
-                'total'      => $dataList->total(),
-                'has_filter' => $hasActiveFilter,
+                'html'        => $html,
+                'total'       => $dataList->total(),
+                'has_filter'  => $hasActiveFilter,
+                'permissions' => [
+                    'can_view_harga' => $canViewHarga,
+                    'can_view_nilai' => $canViewNilai,
+                ],
             ]);
         }
 
-        return view('gudang.adjustment.index', compact('dataList', 'viewType', 'metrics', 'gudangList', 'filters', 'hasActiveFilter'));
+        return view('gudang.adjustment.index', compact('dataList', 'viewType', 'metrics', 'gudangList', 'filters', 'hasActiveFilter', 'canViewHarga', 'canViewNilai'));
     }
 
     /**
@@ -101,8 +106,9 @@ class AdjustmentController extends Controller
         $isEdit = false;
         $adjustment = null;
         $nextAdjNo = $this->codeGenerator->generateAdjustmentNo();
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
 
-        return view('gudang.adjustment.create', compact('gudangList', 'barangList', 'jenisBarangList', 'isEdit', 'adjustment', 'nextAdjNo'));
+        return view('gudang.adjustment.create', compact('gudangList', 'barangList', 'jenisBarangList', 'isEdit', 'adjustment', 'nextAdjNo', 'canViewHarga', 'canViewNilai'));
     }
 
     /**
@@ -135,8 +141,9 @@ class AdjustmentController extends Controller
 
         $isEdit = true;
         $nextAdjNo = $adjustment->adj_no;
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
 
-        return view('gudang.adjustment.create', compact('gudangList', 'barangList', 'jenisBarangList', 'isEdit', 'adjustment', 'nextAdjNo'));
+        return view('gudang.adjustment.create', compact('gudangList', 'barangList', 'jenisBarangList', 'isEdit', 'adjustment', 'nextAdjNo', 'canViewHarga', 'canViewNilai'));
     }
 
     /**
@@ -238,7 +245,21 @@ class AdjustmentController extends Controller
             abort(403, 'Anda tidak memiliki hak akses ke gudang dokumen ini.');
         }
 
-        return view('gudang.adjustment.show', compact('header'));
+        [$canViewHarga, $canViewNilai] = $this->getStokVisibility();
+
+        return view('gudang.adjustment.show', compact('header', 'canViewHarga', 'canViewNilai'));
+    }
+
+    /**
+     * Ambil flag visibilitas harga satuan dan nilai persediaan untuk user aktif.
+     */
+    protected function getStokVisibility(): array
+    {
+        $user = auth()->user();
+        return [
+            (bool) ($user && $user->canViewStokHarga()),
+            (bool) ($user && $user->canViewStokNilai()),
+        ];
     }
 
     /**

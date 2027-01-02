@@ -330,7 +330,9 @@
 @push('scripts')
     <script>
         window.transferConfig = {
-            batchesUrl: "{{ route('gudang.transfer.batches') }}"
+            batchesUrl: "{{ route('gudang.transfer.batches') }}",
+            canViewHarga: @json((bool) ($canViewHarga ?? false)),
+            canViewNilai: @json((bool) ($canViewNilai ?? false))
         };
     </script>
     <script src="{{ asset('js/gudang/transfer/transfer-create.js') }}?v={{ file_exists(public_path('js/gudang/transfer/transfer-create.js')) ? filemtime(public_path('js/gudang/transfer/transfer-create.js')) : time() }}"></script>

@@ -44,11 +44,11 @@
                             <span class="return-info-label">Rute Pengembalian</span>
                             <strong id="returnInfoRute" class="return-info-val">-</strong>
                         </div>
-                        <div class="return-info-item">
+                        <div id="returnInfoTotalNilaiWrap" class="return-info-item">
                             <span class="return-info-label">Total Nilai Pinjaman</span>
                             <strong id="returnInfoTotalNilai" class="return-info-val return-mono">Rp 0</strong>
                         </div>
-                        <div class="return-info-item">
+                        <div id="returnInfoSisaNilaiWrap" class="return-info-item">
                             <span class="return-info-label">Sisa Nilai Pinjaman</span>
                             <strong id="returnInfoSisaNilai" class="return-info-val return-mono return-val-highlight">Rp 0</strong>
                         </div>
@@ -125,9 +125,9 @@
                                     <tr>
                                         <th>Barang &amp; Batch Tersedia</th>
                                         <th class="cell-right">Sisa Stok</th>
-                                        <th class="cell-right">Harga Satuan</th>
+                                        <th id="returnDiffColHargaHead" class="cell-right">Harga Satuan</th>
                                         <th class="cell-right">Qty Kembali</th>
-                                        <th class="cell-right">Subtotal</th>
+                                        <th id="returnDiffColSubtotalHead" class="cell-right">Subtotal</th>
                                         <th class="cell-center"></th>
                                     </tr>
                                 </thead>
@@ -135,7 +135,7 @@
                             </table>
                         </div>
 
-                        <div class="return-diff-summary">
+                        <div id="returnDiffSummaryBox" class="return-diff-summary">
                             <div class="return-diff-summary-item">
                                 <span>Sisa Nilai Pinjaman:</span>
                                 <strong id="returnDiffSisaPinjaman" class="return-mono">Rp 0</strong>

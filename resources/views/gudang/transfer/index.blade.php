@@ -274,7 +274,9 @@
             receiveUrlTemplate: "{{ route('gudang.transfer.receive', ['id' => '__ID__']) }}",
             returnDataUrlTemplate: "{{ route('gudang.transfer.return_data', ['id' => '__ID__']) }}",
             returnStoreUrlTemplate: "{{ route('gudang.transfer.return_store', ['id' => '__ID__']) }}",
-            exportCsvBaseUrl: @json(route('gudang.transfer.export'))
+            exportCsvBaseUrl: @json(route('gudang.transfer.export')),
+            canViewHarga: @json((bool) ($canViewHarga ?? false)),
+            canViewNilai: @json((bool) ($canViewNilai ?? false))
         };
     </script>
     <script src="{{ asset('js/gudang/transfer/transfer-index.js') }}?v={{ file_exists(public_path('js/gudang/transfer/transfer-index.js')) ? filemtime(public_path('js/gudang/transfer/transfer-index.js')) : time() }}"></script>

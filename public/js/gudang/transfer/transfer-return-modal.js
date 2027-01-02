@@ -108,19 +108,42 @@
         }
     }
 
+    function getReturnPermissions() {
+        const perms = (currentReturnData && currentReturnData.permissions) || {};
+        const cfg = window.transferConfig || {};
+        return {
+            canViewHarga: perms.can_view_harga !== undefined ? Boolean(perms.can_view_harga) : Boolean(cfg.canViewHarga),
+            canViewNilai: perms.can_view_nilai !== undefined ? Boolean(perms.can_view_nilai) : Boolean(cfg.canViewNilai)
+        };
+    }
+
     function renderPinjamanHeader(data) {
         const p = data.pinjaman || {};
+        const perms = getReturnPermissions();
         const setEl = function (id, text) {
             const el = document.getElementById(id);
             if (el) el.textContent = text;
+        };
+        const toggleHidden = function (id, hidden) {
+            const el = document.getElementById(id);
+            if (el) el.classList.toggle('is-hidden', hidden);
         };
 
         setEl('returnLoanDocNo', p.transfer_no || '-');
         setEl('returnInfoNo', p.transfer_no || '-');
         setEl('returnInfoRute', (p.gudang_tujuan_nm || '-') + ' -> ' + (p.gudang_asal_nm || '-'));
-        setEl('returnInfoTotalNilai', formatRp(p.total_nilai_pinjaman));
-        setEl('returnInfoSisaNilai', formatRp(p.sisa_nilai_pinjaman));
-        setEl('returnDiffSisaPinjaman', formatRp(p.sisa_nilai_pinjaman));
+
+        toggleHidden('returnInfoTotalNilaiWrap', !perms.canViewNilai);
+        toggleHidden('returnInfoSisaNilaiWrap', !perms.canViewNilai);
+        toggleHidden('returnDiffSummaryBox', !perms.canViewNilai);
+        toggleHidden('returnDiffColHargaHead', !perms.canViewHarga);
+        toggleHidden('returnDiffColSubtotalHead', !perms.canViewNilai);
+
+        if (perms.canViewNilai) {
+            setEl('returnInfoTotalNilai', formatRp(p.total_nilai_pinjaman));
+            setEl('returnInfoSisaNilai', formatRp(p.sisa_nilai_pinjaman));
+            setEl('returnDiffSisaPinjaman', formatRp(p.sisa_nilai_pinjaman));
+        }
     }
 
     function renderSameItemTable(data) {
@@ -229,6 +252,9 @@
     }
 
     function updateDiffReturnSummary() {
+        const perms = getReturnPermissions();
+        if (!perms.canViewNilai) return;
+
         const tbody = document.getElementById('returnDiffItemBody');
         const totalEl = document.getElementById('returnDiffTotalKembali');
         if (!tbody || !totalEl) return;
@@ -260,6 +286,7 @@
         const tbody = document.getElementById('returnDiffItemBody');
         if (!tbody) return;
 
+        const perms = getReturnPermissions();
         const rowId = 'diffRow_' + (diffRowCounter++);
         const tr = document.createElement('tr');
         tr.id = rowId;
@@ -268,11 +295,11 @@
                 '<select class="return-select-control diff-batch-select">' + buildDiffBatchOptionsHtml() + '</select>' +
             '</td>' +
             '<td class="cell-right return-mono diff-sisa-cell">-</td>' +
-            '<td class="cell-right return-mono diff-harga-cell">Rp 0</td>' +
+            (perms.canViewHarga ? '<td class="cell-right return-mono diff-harga-cell">Rp 0</td>' : '') +
             '<td class="cell-right">' +
                 '<input type="number" step="0.0001" min="0.0001" class="return-input-control return-qty-input diff-qty-input" placeholder="0">' +
             '</td>' +
-            '<td class="cell-right return-mono diff-subtotal-cell">Rp 0</td>' +
+            (perms.canViewNilai ? '<td class="cell-right return-mono diff-subtotal-cell">Rp 0</td>' : '') +
             '<td class="cell-center">' +
                 '<button type="button" class="return-btn-remove" title="Hapus baris" aria-label="Hapus baris">' +
                     '<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">' +

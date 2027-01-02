@@ -1,5 +1,6 @@
 <div class="rekap-metrics-grid">
     {{-- Card 1: Total Nilai Persediaan --}}
+    @if($canViewNilai ?? false)
     <div class="rekap-metric-card">
         <div class="rekap-metric-top">
             <span class="rekap-metric-label">Total Nilai {{ $tab === 'hasil_produksi' ? 'Gudang Jadi' : 'Bahan Baku & Penolong' }}</span>
@@ -16,6 +17,7 @@
             Estimasi nilai stok {{ $tab === 'hasil_produksi' ? 'barang jadi' : 'bahan baku & penolong' }} per {{ $tanggal }}
         </div>
     </div>
+    @endif
 
     {{-- Card 2: Saldo Fisik Komoditas Utama --}}
     <div class="rekap-metric-card">

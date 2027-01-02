@@ -240,18 +240,20 @@
                     </span>
                 </div>
                 <div class="doc-loan-grid">
-                    <div>
-                        <div class="doc-receive-label">Total Nilai Pinjaman</div>
-                        <div class="doc-receive-val doc-meta-mono">Rp {{ number_format($totalNilaiPinjam, 0, ',', '.') }}</div>
-                    </div>
-                    <div>
-                        <div class="doc-receive-label">Total Nilai Dikembalikan</div>
-                        <div class="doc-receive-val doc-meta-mono">Rp {{ number_format($totalNilaiKembali, 0, ',', '.') }}</div>
-                    </div>
-                    <div>
-                        <div class="doc-receive-label">Sisa Nilai Pinjaman</div>
-                        <div class="doc-receive-val doc-meta-mono">Rp {{ number_format($sisaNilaiPinjam, 0, ',', '.') }}</div>
-                    </div>
+                    @if($canViewNilai ?? false)
+                        <div>
+                            <div class="doc-receive-label">Total Nilai Pinjaman</div>
+                            <div class="doc-receive-val doc-meta-mono">Rp {{ number_format($totalNilaiPinjam, 0, ',', '.') }}</div>
+                        </div>
+                        <div>
+                            <div class="doc-receive-label">Total Nilai Dikembalikan</div>
+                            <div class="doc-receive-val doc-meta-mono">Rp {{ number_format($totalNilaiKembali, 0, ',', '.') }}</div>
+                        </div>
+                        <div>
+                            <div class="doc-receive-label">Sisa Nilai Pinjaman</div>
+                            <div class="doc-receive-val doc-meta-mono">Rp {{ number_format($sisaNilaiPinjam, 0, ',', '.') }}</div>
+                        </div>
+                    @endif
                     <div>
                         <div class="doc-receive-label">Progres Qty Dikembalikan</div>
                         <div class="doc-receive-val doc-meta-mono">
@@ -366,7 +368,9 @@
                                 <th>Tanggal</th>
                                 <th>Mode</th>
                                 <th class="cell-right">Total Qty</th>
-                                <th class="cell-right">Total Nilai</th>
+                                @if($canViewNilai ?? false)
+                                    <th class="cell-right">Total Nilai</th>
+                                @endif
                                 <th class="cell-center">Status</th>
                             </tr>
                         </thead>
@@ -381,7 +385,9 @@
                                     <td>{{ $ret->transfer_tgl ? Carbon\Carbon::parse($ret->transfer_tgl)->format('d/m/Y') : '-' }}</td>
                                     <td>{{ $ret->return_mode ?? '-' }}</td>
                                     <td class="cell-right cell-mono-bold">{{ number_format((float) $ret->total_qty, 2, ',', '.') }}</td>
-                                    <td class="cell-right cell-mono-bold">Rp {{ number_format((float) $ret->total_nilai, 0, ',', '.') }}</td>
+                                    @if($canViewNilai ?? false)
+                                        <td class="cell-right cell-mono-bold">Rp {{ number_format((float) $ret->total_nilai, 0, ',', '.') }}</td>
+                                    @endif
                                     <td class="cell-center">
                                         @include('gudang.transfer.partials.status-badge', ['row' => $ret])
                                     </td>
@@ -479,7 +485,9 @@
             voidUrlTemplate: "{{ route('gudang.transfer.void', ['id' => '__ID__']) }}",
             receiveUrlTemplate: "{{ route('gudang.transfer.receive', ['id' => '__ID__']) }}",
             returnDataUrlTemplate: "{{ route('gudang.transfer.return_data', ['id' => '__ID__']) }}",
-            returnStoreUrlTemplate: "{{ route('gudang.transfer.return_store', ['id' => '__ID__']) }}"
+            returnStoreUrlTemplate: "{{ route('gudang.transfer.return_store', ['id' => '__ID__']) }}",
+            canViewHarga: @json((bool) ($canViewHarga ?? false)),
+            canViewNilai: @json((bool) ($canViewNilai ?? false))
         };
     </script>
     <script src="{{ asset('js/gudang/transfer/transfer-index.js') }}?v={{ file_exists(public_path('js/gudang/transfer/transfer-index.js')) ? filemtime(public_path('js/gudang/transfer/transfer-index.js')) : time() }}"></script>

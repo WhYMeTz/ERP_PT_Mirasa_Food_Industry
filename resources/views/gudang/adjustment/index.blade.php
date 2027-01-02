@@ -72,55 +72,57 @@
             <div class="adj-metric-footer">{{ number_format($metrics['total_item']) }} baris komoditas disesuaikan</div>
         </div>
 
-        <div class="adj-metric-card">
-            <div class="adj-metric-top">
-                <div class="adj-metric-header-left">
-                    <span class="adj-metric-icon">
-                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"/>
-                        </svg>
-                    </span>
-                    <span class="adj-metric-label">Nilai Defisit (Susut)</span>
+        @if($canViewNilai ?? false)
+            <div class="adj-metric-card">
+                <div class="adj-metric-top">
+                    <div class="adj-metric-header-left">
+                        <span class="adj-metric-icon">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"/>
+                            </svg>
+                        </span>
+                        <span class="adj-metric-label">Nilai Defisit (Susut)</span>
+                    </div>
+                    <span class="adj-metric-dots">&bull;&bull;&bull;</span>
                 </div>
-                <span class="adj-metric-dots">&bull;&bull;&bull;</span>
+                <div class="adj-metric-value is-deficit">-Rp {{ number_format($metrics['total_defisit_nilai'], 0, ',', '.') }}</div>
+                <div class="adj-metric-footer">Penyusutan alami, rusak &amp; selisih kurang</div>
             </div>
-            <div class="adj-metric-value is-deficit">-Rp {{ number_format($metrics['total_defisit_nilai'], 0, ',', '.') }}</div>
-            <div class="adj-metric-footer">Penyusutan alami, rusak &amp; selisih kurang</div>
-        </div>
 
-        <div class="adj-metric-card">
-            <div class="adj-metric-top">
-                <div class="adj-metric-header-left">
-                    <span class="adj-metric-icon">
-                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
-                        </svg>
-                    </span>
-                    <span class="adj-metric-label">Nilai Surplus (Lebih)</span>
+            <div class="adj-metric-card">
+                <div class="adj-metric-top">
+                    <div class="adj-metric-header-left">
+                        <span class="adj-metric-icon">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                            </svg>
+                        </span>
+                        <span class="adj-metric-label">Nilai Surplus (Lebih)</span>
+                    </div>
+                    <span class="adj-metric-dots">&bull;&bull;&bull;</span>
                 </div>
-                <span class="adj-metric-dots">&bull;&bull;&bull;</span>
+                <div class="adj-metric-value is-surplus">+Rp {{ number_format($metrics['total_surplus_nilai'], 0, ',', '.') }}</div>
+                <div class="adj-metric-footer">Kelebihan fisik &amp; temuan opname</div>
             </div>
-            <div class="adj-metric-value is-surplus">+Rp {{ number_format($metrics['total_surplus_nilai'], 0, ',', '.') }}</div>
-            <div class="adj-metric-footer">Kelebihan fisik &amp; temuan opname</div>
-        </div>
 
-        <div class="adj-metric-card">
-            <div class="adj-metric-top">
-                <div class="adj-metric-header-left">
-                    <span class="adj-metric-icon">
-                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/>
-                        </svg>
-                    </span>
-                    <span class="adj-metric-label">Net Dampak Persediaan</span>
+            <div class="adj-metric-card">
+                <div class="adj-metric-top">
+                    <div class="adj-metric-header-left">
+                        <span class="adj-metric-icon">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/>
+                            </svg>
+                        </span>
+                        <span class="adj-metric-label">Net Dampak Persediaan</span>
+                    </div>
+                    <span class="adj-metric-dots">&bull;&bull;&bull;</span>
                 </div>
-                <span class="adj-metric-dots">&bull;&bull;&bull;</span>
+                <div class="adj-metric-value {{ $metrics['net_selisih_nilai'] < 0 ? 'is-deficit' : ($metrics['net_selisih_nilai'] > 0 ? 'is-surplus' : '') }}">
+                    {{ $metrics['net_selisih_nilai'] < 0 ? '-' : ($metrics['net_selisih_nilai'] > 0 ? '+' : '') }}Rp {{ number_format(abs($metrics['net_selisih_nilai']), 0, ',', '.') }}
+                </div>
+                <div class="adj-metric-footer">Dampak nilai buku persediaan bersih</div>
             </div>
-            <div class="adj-metric-value {{ $metrics['net_selisih_nilai'] < 0 ? 'is-deficit' : ($metrics['net_selisih_nilai'] > 0 ? 'is-surplus' : '') }}">
-                {{ $metrics['net_selisih_nilai'] < 0 ? '-' : ($metrics['net_selisih_nilai'] > 0 ? '+' : '') }}Rp {{ number_format(abs($metrics['net_selisih_nilai']), 0, ',', '.') }}
-            </div>
-            <div class="adj-metric-footer">Dampak nilai buku persediaan bersih</div>
-        </div>
+        @endif
     </div>
 
     {{-- 3. MAIN DATA CARD --}}

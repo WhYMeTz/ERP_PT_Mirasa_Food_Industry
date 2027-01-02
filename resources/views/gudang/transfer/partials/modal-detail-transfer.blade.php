@@ -93,15 +93,15 @@
                         <span id="detailLoanStatusBadge"></span>
                     </div>
                     <div class="detail-loan-metrics">
-                        <div class="detail-loan-metric">
+                        <div id="detailLoanTotalNilaiWrap" class="detail-loan-metric">
                             <span class="detail-loan-metric-label">Total Nilai Pinjaman</span>
                             <strong id="detailLoanTotalNilai" class="detail-loan-metric-val detail-mono">Rp 0</strong>
                         </div>
-                        <div class="detail-loan-metric">
+                        <div id="detailLoanKembaliNilaiWrap" class="detail-loan-metric">
                             <span class="detail-loan-metric-label">Total Dikembalikan</span>
                             <strong id="detailLoanKembaliNilai" class="detail-loan-metric-val detail-mono">Rp 0</strong>
                         </div>
-                        <div class="detail-loan-metric">
+                        <div id="detailLoanSisaNilaiWrap" class="detail-loan-metric">
                             <span class="detail-loan-metric-label">Sisa Nilai Pinjaman</span>
                             <strong id="detailLoanSisaNilai" class="detail-loan-metric-val detail-mono">Rp 0</strong>
                         </div>
@@ -154,7 +154,7 @@
                                         <th>Tanggal</th>
                                         <th>Mode</th>
                                         <th class="cell-right">Total Qty</th>
-                                        <th class="cell-right">Total Nilai</th>
+                                        <th id="detailReturnColNilaiHead" class="cell-right">Total Nilai</th>
                                         <th class="cell-center">Status</th>
                                     </tr>
                                 </thead>
@@ -176,8 +176,8 @@
                                     <th>No. Jurnal</th>
                                     <th>Tanggal</th>
                                     <th>Keterangan</th>
-                                    <th class="cell-right">Debet</th>
-                                    <th class="cell-right">Kredit</th>
+                                    <th id="detailJurnalColDebetHead" class="cell-right">Debet</th>
+                                    <th id="detailJurnalColKreditHead" class="cell-right">Kredit</th>
                                 </tr>
                             </thead>
                             <tbody id="detailModalJurnalBody"></tbody>

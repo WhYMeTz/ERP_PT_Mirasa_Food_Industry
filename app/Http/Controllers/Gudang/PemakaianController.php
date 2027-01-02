@@ -167,6 +167,23 @@ class PemakaianController extends Controller
         ));
     }
 
+    private function guardGudangAccess(?int $gudangId, bool $forceJson = false): ?JsonResponse
+    {
+        $user = Auth::user();
+        if ($user && !$user->isSuperAdmin()) {
+            if (!$gudangId || !$user->canAccessGudang((int) $gudangId)) {
+                if ($forceJson || request()->wantsJson() || request()->expectsJson()) {
+                    return response()->json([
+                        'status'  => 'error',
+                        'message' => 'Anda tidak memiliki akses ke gudang/entitas pada dokumen pemakaian ini.',
+                    ], 403);
+                }
+                abort(403, 'Anda tidak memiliki akses ke gudang/entitas pada dokumen pemakaian ini.');
+            }
+        }
+        return null;
+    }
+
     /**
      * Validasi akses perusahaan & lini produksi secara dinamis pada dokumen pemakaian (SPK).
      */
@@ -191,7 +208,14 @@ class PemakaianController extends Controller
     private function getPemakaianFormMasterData(): array
     {
         $user = Auth::user();
+        $user = Auth::user();
         $allowedLiniIds = ($user && $user->hasRestrictedLiniAccess()) ? $user->getAllowedLiniIds() : null;
+        $isNonSuperAdmin = $user && !$user->isSuperAdmin();
+        $allowedGudangList = $isNonSuperAdmin ? $user->getAllowedGudangList() : collect();
+        $allowedGudangIds = $isNonSuperAdmin ? $user->getAllowedGudangIds() : null;
+        $allowedEntityCodes = $isNonSuperAdmin
+            ? $allowedGudangList->map(fn ($g) => MstGudang::resolveEntityFilterCode($g))->unique()->values()->all()
+            : [];
         $barangList = MstBarang::active()
             ->whereDoesntHave('jenisBarang', fn($q) => $q->where('jenis_barang_cd', 'FG'))
             ->with(['satuanDasar', 'jenisBarang'])
@@ -226,14 +250,40 @@ class PemakaianController extends Controller
             ->orderBy('lini_nm', 'asc')
             ->get();
 
-        $allGudangs = MstGudang::where('deleted_st', false)
+        $allGudangsQuery = MstGudang::where('deleted_st', false)
             ->where('active_st', true)
-            ->orderBy('gudang_nm')
-            ->get();
+            ->orderBy('gudang_nm');
+        $allGudangs = $allGudangsQuery->get();
+        if ($isNonSuperAdmin) {
+            if (empty($allowedGudangIds)) {
+                $allGudangs = collect();
+            } else {
+                $allGudangs = $allGudangs->filter(function ($g) use ($allowedGudangIds, $allowedEntityCodes) {
+                    return in_array((int) $g->gudang_id, $allowedGudangIds, true)
+                        || in_array(MstGudang::resolveEntityFilterCode($g), $allowedEntityCodes, true);
+                })->values();
+            }
+        }
 
         $bomList = $this->bomService->getAllActive();
 
-        $produksiList = \App\Models\Produksi\DatProduksiHdr::where('deleted_st', false)
+        $produksiQuery = \App\Models\Produksi\DatProduksiHdr::where('deleted_st', false);
+        if ($isNonSuperAdmin) {
+            if (empty($allowedGudangIds)) {
+                $produksiQuery->whereRaw('1 = 0');
+            } else {
+                $produksiQuery->where(function ($q) use ($allowedGudangIds, $allowedEntityCodes) {
+                    $q->whereIn('gudang_id', $allowedGudangIds);
+                    if (!empty($allowedEntityCodes)) {
+                        $q->orWhere(function ($sq) use ($allowedEntityCodes) {
+                            $sq->whereNull('gudang_id')
+                               ->whereIn(\Illuminate\Support\Facades\DB::raw("UPPER(TRIM(COALESCE(lokasi_pabrik, '')))"), $allowedEntityCodes);
+                        });
+                    }
+                });
+            }
+        }
+        $produksiList = $produksiQuery
             ->orderBy('produksi_tgl', 'desc')
             ->orderBy('produksi_id', 'desc')
             ->limit(40)
@@ -287,16 +337,15 @@ class PemakaianController extends Controller
      */
     public function store(StorePemakaianRequest $request): RedirectResponse|JsonResponse
     {
+        $validated = $request->validated();
+        if ($denied = $this->guardGudangAccess((int) ($validated['gudang_id'] ?? 0), $request->wantsJson())) {
+            return $denied;
+        }
+
         try {
-            $validated = $request->validated();
             $user = Auth::user();
-            if ($user && !$user->isSuperAdmin()) {
-                if (!empty($validated['gudang_id']) && !$user->canAccessGudang((int) $validated['gudang_id'])) {
-                    abort(403, 'Anda tidak memiliki akses ke perusahaan/gudang yang dipilih.');
-                }
-                if (!$user->canAccessLini(!empty($validated['lini_id']) ? (int) $validated['lini_id'] : null, $validated['tujuan_pemakaian'] ?? null)) {
-                    abort(403, 'Anda tidak memiliki akses untuk membuat SPK pada lini produksi yang dipilih.');
-                }
+            if ($user && !$user->isSuperAdmin() && !$user->canAccessLini(!empty($validated['lini_id']) ? (int) $validated['lini_id'] : null, $validated['tujuan_pemakaian'] ?? null)) {
+                abort(403, 'Anda tidak memiliki akses untuk membuat SPK pada lini produksi yang dipilih.');
             }
 
             $header = $this->pemakaianService->store($validated);
@@ -331,6 +380,7 @@ class PemakaianController extends Controller
     public function edit(int $id): View|RedirectResponse
     {
         $pakai = $this->pemakaianService->getById($id);
+        $this->guardGudangAccess((int) $pakai->gudang_id);
         $this->assertCanAccessPakai(Auth::user(), $pakai);
         $pakai->loadMissing(['details.barang.satuanDasar', 'gudang', 'lini']);
 
@@ -376,6 +426,11 @@ class PemakaianController extends Controller
      */
     public function update(Request $request, int $id): RedirectResponse|JsonResponse
     {
+        $existingPakai = DatPakaiHdr::where('deleted_st', false)->findOrFail($id);
+        if ($denied = $this->guardGudangAccess((int) $existingPakai->gudang_id, $request->wantsJson())) {
+            return $denied;
+        }
+
         $validated = $request->validate([
             'pakai_no'         => ['nullable', 'string', 'max:100', \Illuminate\Validation\Rule::unique('dat_pakai_hdr', 'pakai_no')->ignore($id, 'pakai_id')],
             'pakai_tgl'        => ['required', 'date'],
@@ -401,6 +456,10 @@ class PemakaianController extends Controller
             'items.*.harga_satuan'   => ['nullable', 'numeric', 'min:0'],
             'items.*.keterangan_txt' => ['nullable', 'string', 'max:255'],
         ]);
+
+        if ($deniedTarget = $this->guardGudangAccess((int) ($validated['gudang_id'] ?? 0), $request->wantsJson())) {
+            return $deniedTarget;
+        }
 
         try {
             $user = Auth::user();
@@ -462,6 +521,11 @@ class PemakaianController extends Controller
      */
     public function postPemakaian(Request $request, int $id): RedirectResponse|JsonResponse
     {
+        $pakaiCheck = DatPakaiHdr::where('deleted_st', false)->findOrFail($id);
+        if ($denied = $this->guardGudangAccess((int) $pakaiCheck->gudang_id, $request->wantsJson())) {
+            return $denied;
+        }
+
         try {
             $user = Auth::user();
             $this->assertCanAccessPakai($user, $this->pemakaianService->getById($id));
@@ -496,6 +560,11 @@ class PemakaianController extends Controller
      */
     public function destroy(Request $request, int $id): RedirectResponse|JsonResponse
     {
+        $pakaiCheck = DatPakaiHdr::where('deleted_st', false)->findOrFail($id);
+        if ($denied = $this->guardGudangAccess((int) $pakaiCheck->gudang_id, $request->wantsJson())) {
+            return $denied;
+        }
+
         try {
             $user = Auth::user();
             $this->assertCanAccessPakai($user, $this->pemakaianService->getById($id));
@@ -530,6 +599,9 @@ class PemakaianController extends Controller
     public function show(int $id, ?Request $request = null): View|JsonResponse
     {
         $pakai = $this->pemakaianService->getById($id);
+        if ($denied = $this->guardGudangAccess((int) $pakai->gudang_id, request()->wantsJson() || request()->ajax())) {
+            return $denied;
+        }
         $this->assertCanAccessPakai(Auth::user(), $pakai);
 
         if (request()->wantsJson() || request()->ajax()) {
@@ -954,6 +1026,7 @@ class PemakaianController extends Controller
     public function exportPdf(int $id): Response
     {
         $pakai = $this->pemakaianService->getById($id);
+        $this->guardGudangAccess((int) $pakai->gudang_id);
         $this->assertCanAccessPakai(Auth::user(), $pakai);
 
         $logoPath = public_path('images/logo.png');
@@ -1103,6 +1176,15 @@ class PemakaianController extends Controller
             ])
             ->where('deleted_st', false)
             ->whereDate('pakai_tgl', $pakaiTgl);
+
+        $user = Auth::user();
+        if ($user && !$user->isSuperAdmin()) {
+            $allowedGudangIds = $user->getAllowedGudangIds();
+            if (empty($allowedGudangIds)) {
+                return response()->json(['exists' => false, 'count' => 0, 'matches' => []]);
+            }
+            $query->whereIn('gudang_id', $allowedGudangIds);
+        }
 
         if ($shiftCd !== '') {
             $query->whereRaw("UPPER(TRIM(COALESCE(shift_cd, ''))) = ?", [$shiftCd]);

@@ -221,6 +221,23 @@ class TerimaBarangController extends Controller
         return compact('supplierList', 'gudangList', 'barangList', 'openPoList');
     }
 
+    private function guardGudangAccess(?int $gudangId, bool $forceJson = false): ?JsonResponse
+    {
+        $user = auth()->user();
+        if ($user && !$user->isSuperAdmin()) {
+            if (!$gudangId || !$user->canAccessGudang((int) $gudangId)) {
+                if ($forceJson || request()->wantsJson() || request()->expectsJson()) {
+                    return response()->json([
+                        'status'  => 'error',
+                        'message' => 'Anda tidak memiliki akses ke gudang/entitas pada dokumen penerimaan barang ini.',
+                    ], 403);
+                }
+                abort(403, 'Anda tidak memiliki akses ke gudang/entitas pada dokumen penerimaan barang ini.');
+            }
+        }
+        return null;
+    }
+
     public function create(Request $request): View
     {
         $selectedPoId = $request->query('po_id');
@@ -229,10 +246,15 @@ class TerimaBarangController extends Controller
 
         if ($selectedPoId) {
             $selectedPo = $this->poService->getById((int) $selectedPoId);
+            $this->guardGudangAccess((int) $selectedPo->gudang_id);
         } elseif ($selectedQcId) {
             $qcHdr = \App\Models\Gudang\DatQcInboundHdr::find((int) $selectedQcId);
-            if ($qcHdr && $qcHdr->po_id) {
-                $selectedPo = $this->poService->getById((int) $qcHdr->po_id);
+            if ($qcHdr) {
+                $this->guardGudangAccess((int) $qcHdr->gudang_id);
+                if ($qcHdr->po_id) {
+                    $selectedPo = $this->poService->getById((int) $qcHdr->po_id);
+                    $this->guardGudangAccess((int) $selectedPo->gudang_id);
+                }
             }
         }
 
@@ -253,8 +275,13 @@ class TerimaBarangController extends Controller
 
     public function store(StoreTerimaBarangRequest $request): RedirectResponse|JsonResponse
     {
+        $validated = $request->validated();
+        if ($denied = $this->guardGudangAccess((int) ($validated['gudang_id'] ?? 0), $request->wantsJson())) {
+            return $denied;
+        }
+
         try {
-            $terima = $this->terimaService->store($request->validated());
+            $terima = $this->terimaService->store($validated);
 
             if ($request->wantsJson()) {
                 return response()->json([
@@ -291,6 +318,9 @@ class TerimaBarangController extends Controller
         }
 
         $terima = $this->terimaService->getById((int)$id);
+        if ($denied = $this->guardGudangAccess((int) $terima->gudang_id, $request->wantsJson())) {
+            return $denied;
+        }
         $stockUsage = $this->terimaService->checkStockUsage($terima);
         $replacementBillingInfo = app(\App\Services\Keuangan\HutangService::class)->getReplacementGrnBillingInfo($terima);
 
@@ -313,6 +343,7 @@ class TerimaBarangController extends Controller
     public function edit(int $id): View|RedirectResponse
     {
         $terima = $this->terimaService->getById($id);
+        $this->guardGudangAccess((int) $terima->gudang_id);
 
         // Smart Guard: Cek apakah sebagian/seluruh bahan baku sudah terpakai
         $stockUsage = $this->terimaService->checkStockUsage($terima);
@@ -342,6 +373,11 @@ class TerimaBarangController extends Controller
      */
     public function update(Request $request, int $id): RedirectResponse|JsonResponse
     {
+        $existingTerima = DatTerimaHdr::findOrFail($id);
+        if ($denied = $this->guardGudangAccess((int) $existingTerima->gudang_id, $request->wantsJson())) {
+            return $denied;
+        }
+
         // Smart Guard: Cek pemakaian stok sebelum validasi form
         $stockUsage = $this->terimaService->checkStockUsage($id);
         if (!$stockUsage['can_be_edited']) {
@@ -382,6 +418,10 @@ class TerimaBarangController extends Controller
             'items.*.ppn_tipe'         => 'nullable|string',
             'items.*.catatan_txt'      => 'nullable|string',
         ]);
+
+        if ($deniedTarget = $this->guardGudangAccess((int) ($validated['gudang_id'] ?? 0), $request->wantsJson())) {
+            return $deniedTarget;
+        }
 
         try {
             $terima = $this->terimaService->update($id, $validated);
@@ -425,6 +465,7 @@ class TerimaBarangController extends Controller
     public function exportPdf(int $id): Response
     {
         $terima = $this->terimaService->getById($id);
+        $this->guardGudangAccess((int) $terima->gudang_id);
 
         $logoPath = public_path('images/logo.png');
         $logoBase64 = null;
@@ -649,8 +690,12 @@ class TerimaBarangController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk membatalkan penerimaan barang.');
         }
 
+        $terima = DatTerimaHdr::findOrFail($id);
+        if ($denied = $this->guardGudangAccess((int) $terima->gudang_id, $request->wantsJson())) {
+            return $denied;
+        }
+
         try {
-            $terima = DatTerimaHdr::findOrFail($id);
             $terimaNo = $terima->terima_no;
 
             $this->terimaService->delete($id);
@@ -676,6 +721,9 @@ class TerimaBarangController extends Controller
     public function checkBatchDuplicate(Request $request): JsonResponse
     {
         $gudangId = (int) $request->query('gudang_id', 0);
+        if ($denied = $this->guardGudangAccess($gudangId, true)) {
+            return $denied;
+        }
         $barangId = (int) $request->query('barang_id', 0);
         $batchNo = trim((string) $request->query('batch_no', ''));
         $gradeCd = trim((string) $request->query('grade_cd', 'BAIK')) ?: 'BAIK';

@@ -9,14 +9,18 @@ use App\Models\Gudang\DatStokBatch;
 use App\Models\Gudang\DatTerimaHdr;
 use App\Models\Keuangan\DatHutangDtl;
 use App\Models\Keuangan\DatHutangHdr;
+use App\Models\MasterData\MstGudang;
 use App\Models\Penjualan\DatFakturHdr;
 use App\Models\Penjualan\DatSoHdr;
 use App\Models\Penjualan\DatSoReturDtl;
 use App\Models\Produksi\DatPackagingHdr;
 use App\Models\Produksi\DatProduksiHdr;
+use App\Models\User;
 use App\Services\Gudang\QcInboundService;
+use App\Services\Keuangan\HutangService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class SidebarBadgeService
 {
@@ -232,12 +236,17 @@ class SidebarBadgeService
     /**
      * Hitung jumlah batch antrean siap sortir ulang / rework (Retur / Hold / Retur Customer).
      */
-    public static function getReworkPendingCount(): int
+    public static function getReworkPendingCount(?array $allowedGudangIds = null): int
     {
+        if (is_array($allowedGudangIds) && empty($allowedGudangIds)) {
+            return 0;
+        }
+
         $returRefMap = self::getReturBatchReferenceMap();
 
         return DatStokBatch::where('deleted_st', false)
             ->where('sisa_qty', '>', 0)
+            ->when($allowedGudangIds !== null, fn ($q) => $q->whereIn('gudang_id', array_map('intval', $allowedGudangIds)))
             ->get(['stok_id', 'barang_id', 'batch_no', 'grade_cd', 'status_batch'])
             ->filter(function ($batch) use ($returRefMap) {
                 $gradeCd = strtoupper(trim((string) ($batch->grade_cd ?? '')));
@@ -254,104 +263,185 @@ class SidebarBadgeService
     /**
      * Hitung seluruh antrean dokumen yang belum selesai untuk badge sidebar.
      */
-    public static function getCounts(): array
+    public static function getCounts(?User $user = null): array
     {
+        $user = $user ?? auth()->user();
+        $isRestricted = $user && !$user->isSuperAdmin();
+        $allowedGudangIds = $isRestricted ? $user->getAllowedGudangIds() : null;
+
+        $hutangService = app(HutangService::class);
+        $allowedEntityCodes = $isRestricted ? ($hutangService->getAllowedEntityCodesForUser($user) ?? []) : null;
+
+        $applyDirectGudang = function ($query, string $column = 'gudang_id') use ($isRestricted, $allowedGudangIds) {
+            if (!$isRestricted) {
+                return $query;
+            }
+            if (empty($allowedGudangIds)) {
+                return $query->whereRaw('1 = 0');
+            }
+            return $query->whereIn($column, $allowedGudangIds);
+        };
+
+        $applyProduksiScope = function ($query) use ($isRestricted, $allowedGudangIds, $allowedEntityCodes) {
+            if (!$isRestricted) {
+                return $query;
+            }
+            if (empty($allowedGudangIds)) {
+                return $query->whereRaw('1 = 0');
+            }
+            $hasMfi = in_array('MFI', $allowedEntityCodes ?? [], true);
+            return $query->where(function ($q) use ($allowedGudangIds, $allowedEntityCodes, $hasMfi) {
+                $q->whereIn('gudang_id', $allowedGudangIds)
+                  ->orWhere(function ($sub) use ($allowedEntityCodes, $hasMfi) {
+                      $sub->whereNull('gudang_id');
+                      if (!empty($allowedEntityCodes)) {
+                          $sub->where(function ($lq) use ($allowedEntityCodes, $hasMfi) {
+                              $lq->whereIn(DB::raw("UPPER(TRIM(COALESCE(lokasi_pabrik, '')))"), $allowedEntityCodes);
+                              if ($hasMfi) {
+                                  $lq->orWhereNull('lokasi_pabrik')
+                                     ->orWhereRaw("TRIM(COALESCE(lokasi_pabrik, '')) = ''");
+                              }
+                          });
+                      } else {
+                          $sub->whereRaw('1 = 0');
+                      }
+                  });
+            });
+        };
+
+        $applyFakturPenjualanScope = function ($query) use ($isRestricted, $allowedGudangIds) {
+            if (!$isRestricted) {
+                return $query;
+            }
+            if (empty($allowedGudangIds)) {
+                return $query->whereRaw('1 = 0');
+            }
+            return $query->whereHas('pengeluaran', fn ($pq) => $pq->whereIn('gudang_id', $allowedGudangIds));
+        };
+
         $billedTerimaIds = DatHutangDtl::where('deleted_st', false)
             ->whereNotNull('terima_id')
             ->pluck('terima_id');
 
-        $fakturDraftJurnal = DatHutangHdr::where('deleted_st', false)
+        $fakturDraftJurnalQuery = DatHutangHdr::where('deleted_st', false)
             ->where('status_cd', 'DRAFT')
-            ->whereNull('jurnal_id')
-            ->count();
+            ->whereNull('jurnal_id');
+        $hutangService->applyGudangScope($fakturDraftJurnalQuery, $user);
+        $fakturDraftJurnal = $fakturDraftJurnalQuery->count();
 
-        $penjualanDraftJurnal = DatFakturHdr::where('deleted_st', false)
+        $penjualanDraftJurnalQuery = DatFakturHdr::where('deleted_st', false)
             ->where('status_pembayaran', '!=', 'BATAL')
-            ->whereNull('jurnal_id')
-            ->count();
+            ->whereNull('jurnal_id');
+        $applyFakturPenjualanScope($penjualanDraftJurnalQuery);
+        $penjualanDraftJurnal = $penjualanDraftJurnalQuery->count();
 
-        $grnPendingQueue = self::getPendingReceiveQueue()->count();
+        $grnPendingQueue = self::getPendingReceiveQueue($allowedGudangIds)->count();
 
-        $hppProduksiPending = DatProduksiHdr::where('deleted_st', false)
+        $hppProduksiPendingQuery = DatProduksiHdr::where('deleted_st', false)
             ->whereRaw('COALESCE(cng_nilai, 0) <= 0')
             ->whereRaw('COALESCE(tk_total_nilai, 0) <= 0')
             ->whereRaw("COALESCE(catatan_txt, '') NOT LIKE '%[HPP FINAL%'")
-            ->whereRaw("COALESCE(catatan_txt, '') NOT LIKE '%HPP Finance%'")
-            ->count();
+            ->whereRaw("COALESCE(catatan_txt, '') NOT LIKE '%HPP Finance%'");
+        $applyProduksiScope($hppProduksiPendingQuery);
+        $hppProduksiPending = $hppProduksiPendingQuery->count();
 
-        $hppPackagingPending = DatPackagingHdr::where('deleted_st', false)
+        $hppPackagingPendingQuery = DatPackagingHdr::where('deleted_st', false)
             ->where('status_cd', 'POSTED')
-            ->where('is_hpp_final', false)
-            ->count();
+            ->where('is_hpp_final', false);
+        $applyDirectGudang($hppPackagingPendingQuery);
+        $hppPackagingPending = $hppPackagingPendingQuery->count();
 
-        $unbilledGrn = DatTerimaHdr::where('deleted_st', false)
+        $unbilledGrnQuery = DatTerimaHdr::where('deleted_st', false)
             ->where('status_cd', 'COMPLETED')
-            ->whereNotIn('terima_id', $billedTerimaIds)
-            ->count();
+            ->whereNotIn('terima_id', $billedTerimaIds);
+        $applyDirectGudang($unbilledGrnQuery);
+        $unbilledGrn = $unbilledGrnQuery->count();
 
-        $unbilledGas = app(\App\Services\Keuangan\HutangService::class)
-            ->getUnbilledGasPeriods()
+        $unbilledGas = $hutangService
+            ->getUnbilledGasPeriods($user)
             ->count();
 
         $unbilledTotal = $unbilledGrn + $unbilledGas;
 
+        $poPendingQuery = DatPoHdr::where('deleted_st', false)
+            ->where('status_cd', 'PENDING_APPROVAL');
+        $applyDirectGudang($poPendingQuery);
+
+        $poRevisionQuery = DatPoHdr::where('deleted_st', false)
+            ->where('status_cd', 'REVISION');
+        $applyDirectGudang($poRevisionQuery);
+
+        $qcPendingQuery = DatQcInboundHdr::where('deleted_st', false)
+            ->where('status_uji_goreng', 'MENUNGGU_LAB');
+        $applyDirectGudang($qcPendingQuery);
+
+        $spkDraftQuery = DatPakaiHdr::where('deleted_st', false)
+            ->where('status_st', 'DRAFT');
+        $applyDirectGudang($spkDraftQuery);
+
+        $wipPendingQuery = DatProduksiHdr::where('deleted_st', false)
+            ->whereIn('status_cd', ['DRAFT', 'PENDING_VERIF', 'PARTIAL_VERIF']);
+        $applyProduksiScope($wipPendingQuery);
+
+        $kemasSubmittedQuery = DatPackagingHdr::where('deleted_st', false)
+            ->where('status_cd', 'PENDING_VERIF');
+        $applyDirectGudang($kemasSubmittedQuery);
+
+        $soPendingShipQuery = DatSoHdr::where('deleted_st', false)
+            ->regularSoOnly()
+            ->whereIn('status_cd', ['APPROVED', 'PROCESSING', 'PARTIAL']);
+        if ($isRestricted && empty($allowedGudangIds)) {
+            $soPendingShipQuery->whereRaw('1 = 0');
+        }
+
+        $fakturUnpaidQuery = DatFakturHdr::where('deleted_st', false)
+            ->where(function ($q) {
+                $q->whereIn('status_pembayaran', ['BELUM_LUNAS', 'SEBAGIAN'])
+                  ->orWhereNull('status_pembayaran');
+            })
+            ->where(function ($q) {
+                $q->whereNull('customer_po_no')
+                  ->orWhere(function ($sub) {
+                      $sub->where('customer_po_no', 'not ilike', 'PENJUALAN LANGSUNG%')
+                          ->where('customer_po_no', 'not ilike', 'PENJUALAN BAHAN%');
+                  });
+            })
+            ->where(function ($q) {
+                $q->whereNull('so_id')
+                  ->orWhereHas('order', fn ($soQ) => $soQ->regularSoOnly());
+            });
+        $applyFakturPenjualanScope($fakturUnpaidQuery);
+
+        $hutangTerbukaQuery = DatHutangHdr::where('deleted_st', false)
+            ->where('status_cd', 'POSTED')
+            ->where('sisa_hutang', '>', 0)
+            ->whereNotIn('status_pembayaran', ['LUNAS', 'DIBATALKAN']);
+        $hutangService->applyGudangScope($hutangTerbukaQuery, $user);
+
+        $piutangTerbukaQuery = DatFakturHdr::where('deleted_st', false)
+            ->where('jurnal_status', 'POSTED')
+            ->where('sisa_piutang', '>', 0)
+            ->whereNotIn('status_pembayaran', ['LUNAS', 'BATAL', 'TAK_TERTAGIH']);
+        $applyFakturPenjualanScope($piutangTerbukaQuery);
+
         return [
-            'po_pending_approval' => DatPoHdr::where('deleted_st', false)
-                ->where('status_cd', 'PENDING_APPROVAL')
-                ->count(),
-            'po_revision' => DatPoHdr::where('deleted_st', false)
-                ->where('status_cd', 'REVISION')
-                ->count(),
+            'po_pending_approval' => $poPendingQuery->count(),
+            'po_revision' => $poRevisionQuery->count(),
             'unbilled_grn' => $unbilledGrn,
             'unbilled_gas' => $unbilledGas,
             'unbilled_faktur' => $unbilledTotal,
             'unbilled_total' => $unbilledTotal,
-            'qc_pending' => DatQcInboundHdr::where('deleted_st', false)
-                ->where('status_uji_goreng', 'MENUNGGU_LAB')
-                ->count(),
+            'qc_pending' => $qcPendingQuery->count(),
             'grn_pending_queue' => $grnPendingQueue,
-            'spk_draft' => DatPakaiHdr::where('deleted_st', false)
-                ->where('status_st', 'DRAFT')
-                ->count(),
-            'wip_pending' => DatProduksiHdr::where('deleted_st', false)
-                ->whereIn('status_cd', ['DRAFT', 'PENDING_VERIF', 'PARTIAL_VERIF'])
-                ->count(),
-            'rework_pending' => self::getReworkPendingCount(),
-            'kemas_operator_submitted' => DatPackagingHdr::where('deleted_st', false)
-                ->where('status_cd', 'PENDING_VERIF')
-                ->count(),
+            'spk_draft' => $spkDraftQuery->count(),
+            'wip_pending' => $wipPendingQuery->count(),
+            'rework_pending' => self::getReworkPendingCount($allowedGudangIds),
+            'kemas_operator_submitted' => $kemasSubmittedQuery->count(),
             'hpp_pending' => $hppProduksiPending + $hppPackagingPending,
-            'so_pending_ship' => DatSoHdr::where('deleted_st', false)
-                ->regularSoOnly()
-                ->whereIn('status_cd', ['APPROVED', 'PROCESSING', 'PARTIAL'])
-                ->count(),
-            'faktur_unpaid' => DatFakturHdr::where('deleted_st', false)
-                ->where(function ($q) {
-                    $q->whereIn('status_pembayaran', ['BELUM_LUNAS', 'SEBAGIAN'])
-                      ->orWhereNull('status_pembayaran');
-                })
-                ->where(function ($q) {
-                    $q->whereNull('customer_po_no')
-                      ->orWhere(function ($sub) {
-                          $sub->where('customer_po_no', 'not ilike', 'PENJUALAN LANGSUNG%')
-                              ->where('customer_po_no', 'not ilike', 'PENJUALAN BAHAN%');
-                      });
-                })
-                ->where(function ($q) {
-                    $q->whereNull('so_id')
-                      ->orWhereHas('order', fn ($soQ) => $soQ->regularSoOnly());
-                })
-                ->count(),
-            'hutang_terbuka' => DatHutangHdr::where('deleted_st', false)
-                ->where('status_cd', 'POSTED')
-                ->where('sisa_hutang', '>', 0)
-                ->whereNotIn('status_pembayaran', ['LUNAS', 'DIBATALKAN'])
-                ->count(),
-            'piutang_terbuka' => DatFakturHdr::where('deleted_st', false)
-                ->where('jurnal_status', 'POSTED')
-                ->where('sisa_piutang', '>', 0)
-                ->whereNotIn('status_pembayaran', ['LUNAS', 'BATAL', 'TAK_TERTAGIH'])
-                ->count(),
+            'so_pending_ship' => $soPendingShipQuery->count(),
+            'faktur_unpaid' => $fakturUnpaidQuery->count(),
+            'hutang_terbuka' => $hutangTerbukaQuery->count(),
+            'piutang_terbuka' => $piutangTerbukaQuery->count(),
             'total_pending_jurnal' => $fakturDraftJurnal + $penjualanDraftJurnal,
         ];
     }

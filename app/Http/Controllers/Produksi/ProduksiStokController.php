@@ -212,7 +212,21 @@ class ProduksiStokController extends Controller
     public function batchDetail(Request $request, string $batchNo): JsonResponse
     {
         $barangId = $request->input('barang_id') ? (int) $request->input('barang_id') : null;
-        $data = $this->stokService->getBatchTraceability($batchNo, $barangId);
+        $user = auth()->user();
+        $allowedGudangIds = ($user && !$user->isSuperAdmin()) ? $user->getAllowedGudangIds() : null;
+
+        if ($allowedGudangIds !== null) {
+            $batchGudangIds = $this->stokService->resolveBatchGudangIds($batchNo, $barangId);
+
+            if (!empty($batchGudangIds) && empty(array_intersect($batchGudangIds, $allowedGudangIds))) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki hak akses ke gudang tempat batch ini berada.',
+                ], 403);
+            }
+        }
+
+        $data = $this->stokService->getBatchTraceability($batchNo, $barangId, $allowedGudangIds);
         return response()->json($data);
     }
 }

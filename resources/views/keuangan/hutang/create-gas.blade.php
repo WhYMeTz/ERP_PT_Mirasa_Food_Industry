@@ -31,7 +31,7 @@
         ];
     })->values();
 
-    $selectedPabrik = old('lokasi_pabrik', $pabrik ?? 'MFI');
+    $selectedPabrik = old('lokasi_pabrik', $pabrik ?? '');
     $oldSupplierId = old('supplier_id', $isEdit ? $hutang->supplier_id : null);
     $initialSupplier = null;
     if ($oldSupplierId) {

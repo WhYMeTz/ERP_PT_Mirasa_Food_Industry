@@ -1032,17 +1032,88 @@ class StokService
      * - Riwayat asal-usul inbound (Penerimaan GRN, PO, Supplier)
      * - Hasil inspeksi kualitas (QC Inbound: kadar air, refraksi, rendemen pati, kondisi truk, afkir)
      * - Asal proses produksi jika merupakan batch WIP / Finished Goods
+    /**
+     * Kumpulkan seluruh gudang_id tempat sebuah batch pernah tercatat (stok batch, ledger, GRN, QC, produksi, pemakaian).
+     */
+    public function resolveBatchGudangIds(string $batchNo, ?int $barangId = null): array
+    {
+        $batchNo = trim($batchNo);
+        if ($batchNo === '') {
+            return [];
+        }
+
+        $gudangIds = [];
+
+        $stokQ = DatStokBatch::where('batch_no', $batchNo)->where('deleted_st', false);
+        if ($barangId) {
+            $stokQ->where('barang_id', $barangId);
+        }
+        $gudangIds = array_merge($gudangIds, $stokQ->pluck('gudang_id')->all());
+
+        $ledgerQ = DatStokLedger::where('batch_no', $batchNo)->where('deleted_st', false);
+        if ($barangId) {
+            $ledgerQ->where('barang_id', $barangId);
+        }
+        $gudangIds = array_merge($gudangIds, $ledgerQ->pluck('gudang_id')->all());
+
+        $terimaQ = DatTerimaDtl::join('dat_terima_hdr', 'dat_terima_dtl.terima_id', '=', 'dat_terima_hdr.terima_id')
+            ->where('dat_terima_dtl.batch_no', $batchNo)
+            ->where('dat_terima_dtl.deleted_st', false)
+            ->where('dat_terima_hdr.deleted_st', false);
+        if ($barangId) {
+            $terimaQ->where('dat_terima_dtl.barang_id', $barangId);
+        }
+        $gudangIds = array_merge($gudangIds, $terimaQ->pluck('dat_terima_hdr.gudang_id')->all());
+
+        $qcQ = DatQcInboundHdr::where('batch_no', $batchNo)->where('deleted_st', false);
+        $gudangIds = array_merge($gudangIds, $qcQ->pluck('gudang_id')->all());
+
+        $prodQ = DatProduksiDtl::join('dat_produksi_hdr', 'dat_produksi_dtl.produksi_id', '=', 'dat_produksi_hdr.produksi_id')
+            ->where('dat_produksi_dtl.batch_no', $batchNo)
+            ->where('dat_produksi_dtl.deleted_st', false)
+            ->where('dat_produksi_hdr.deleted_st', false);
+        if ($barangId) {
+            $prodQ->where('dat_produksi_dtl.barang_id', $barangId);
+        }
+        $gudangIds = array_merge($gudangIds, $prodQ->pluck('dat_produksi_hdr.gudang_id')->all());
+
+        $pakaiQ = DatPakaiDtl::join('dat_pakai_hdr', 'dat_pakai_dtl.pakai_id', '=', 'dat_pakai_hdr.pakai_id')
+            ->where('dat_pakai_dtl.batch_no', $batchNo)
+            ->where('dat_pakai_dtl.deleted_st', false)
+            ->where('dat_pakai_hdr.deleted_st', false);
+        if ($barangId) {
+            $pakaiQ->where('dat_pakai_dtl.barang_id', $barangId);
+        }
+        $gudangIds = array_merge($gudangIds, $pakaiQ->pluck('dat_pakai_hdr.gudang_id')->all());
+
+        return array_values(array_unique(array_filter(array_map('intval', $gudangIds))));
+    }
+
+    /**
      * - Riwayat pemakaian / barang keluar (SPK Pemakaian, Masak, Packing)
      * - Log mutasi kartu stok kronologis (Ledger timeline)
      */
-    public function getBatchTraceability(string $batchNo, ?int $barangId = null): array
+    public function getBatchTraceability(string $batchNo, ?int $barangId = null, ?array $allowedGudangIds = null): array
     {
         $batchNo = trim($batchNo);
 
+        $applyGudang = static function ($query, string $column = 'gudang_id') use ($allowedGudangIds) {
+            if ($allowedGudangIds !== null) {
+                if (empty($allowedGudangIds)) {
+                    $query->whereRaw('1 = 0');
+                } else {
+                    $query->whereIn($column, $allowedGudangIds);
+                }
+            }
+            return $query;
+        };
+
         // 1. Ambil seluruh data stok batch fisik
-        $stokQuery = DatStokBatch::with(['barang.satuanDasar', 'barang.jenisBarang', 'gudang'])
-            ->where('batch_no', $batchNo)
-            ->where('deleted_st', false);
+        $stokQuery = $applyGudang(
+            DatStokBatch::with(['barang.satuanDasar', 'barang.jenisBarang', 'gudang'])
+                ->where('batch_no', $batchNo)
+                ->where('deleted_st', false)
+        );
 
         if ($barangId) {
             $stokQuery->where('barang_id', $barangId);
@@ -1108,7 +1179,11 @@ class StokService
             'barang.satuanDasar'
         ])
         ->where('batch_no', $batchNo)
-        ->where('deleted_st', false);
+        ->where('deleted_st', false)
+        ->whereHas('header', function ($hq) use ($applyGudang) {
+            $hq->where('deleted_st', false);
+            $applyGudang($hq);
+        });
 
         if ($barangId) {
             $terimaQuery->where('barang_id', $barangId);
@@ -1163,9 +1238,10 @@ class StokService
         }
 
         // Query QC langsung via DatQcInboundHdr.batch_no
-        $directQc = DatQcInboundHdr::where('batch_no', $batchNo)
-            ->where('deleted_st', false)
-            ->get();
+        $directQc = $applyGudang(
+            DatQcInboundHdr::where('batch_no', $batchNo)
+                ->where('deleted_st', false)
+        )->get();
 
         foreach ($directQc as $dq) {
             $qcHdrIds[] = $dq->qc_id;
@@ -1173,15 +1249,17 @@ class StokService
 
         $qcHdrIds = array_unique(array_filter($qcHdrIds));
         if (!empty($qcHdrIds)) {
-            $qcRecords = DatQcInboundHdr::with([
-                'supplier',
-                'details' => function ($q) {
-                    $q->where('deleted_st', false)->with('barang');
-                },
-                'gudang',
-            ])
-                ->whereIn('qc_id', $qcHdrIds)
-                ->where('deleted_st', false)
+            $qcRecords = $applyGudang(
+                DatQcInboundHdr::with([
+                    'supplier',
+                    'details' => function ($q) {
+                        $q->where('deleted_st', false)->with('barang');
+                    },
+                    'gudang',
+                ])
+                    ->whereIn('qc_id', $qcHdrIds)
+                    ->where('deleted_st', false)
+            )
                 ->orderBy('tgl_periksa', 'desc')
                 ->get();
 
@@ -1235,6 +1313,10 @@ class StokService
         ])
         ->where('batch_no', $batchNo)
         ->where('deleted_st', false)
+        ->whereHas('header', function ($hq) use ($applyGudang) {
+            $hq->where('deleted_st', false);
+            $applyGudang($hq);
+        })
         ->first();
 
         if ($produksiRaw) {
@@ -1275,7 +1357,11 @@ class StokService
             'header.produksi'
         ])
         ->where('batch_no', $batchNo)
-        ->where('deleted_st', false);
+        ->where('deleted_st', false)
+        ->whereHas('header', function ($hq) use ($applyGudang) {
+            $hq->where('deleted_st', false);
+            $applyGudang($hq);
+        });
 
         if ($barangId) {
             $pakaiQuery->where('barang_id', $barangId);
@@ -1302,9 +1388,11 @@ class StokService
         })->toArray();
 
         // 8. Log Kartu Stok Kronologis (Ledger Timeline)
-        $ledgerQuery = DatStokLedger::with(['gudang'])
-            ->where('batch_no', $batchNo)
-            ->where('deleted_st', false);
+        $ledgerQuery = $applyGudang(
+            DatStokLedger::with(['gudang'])
+                ->where('batch_no', $batchNo)
+                ->where('deleted_st', false)
+        );
 
         if ($barangId) {
             $ledgerQuery->where('barang_id', $barangId);

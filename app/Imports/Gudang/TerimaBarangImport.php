@@ -152,6 +152,11 @@ class TerimaBarangImport
             throw new Exception("Gudang '{$gudangNm}' tidak ditemukan di master data.");
         }
 
+        $user = Auth::user();
+        if ($user && !$user->isSuperAdmin() && !$user->canAccessGudang((int) $gudang->gudang_id)) {
+            throw new Exception("Anda tidak memiliki hak akses untuk mengimport penerimaan barang ke gudang '{$gudang->gudang_nm}'.");
+        }
+
         // ── Resolve Supplier ────────────────────────────────────────
         $supplierNm = $firstRow['supplier'];
         if (empty($supplierNm)) {
